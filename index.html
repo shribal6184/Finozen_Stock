@@ -236,7 +236,7 @@
   .view-toggle button.active { background: #fff; color: var(--primary-dark); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
 
   .sheet-wrap {
-    width: 100%; max-height: calc(100vh - 235px); overflow: auto;
+    width: 100%; max-height: calc(100vh - 278px); overflow: auto;
     border: 1.5px solid #334155; border-radius: 8px; background: #fff;
     box-shadow: var(--shadow); -webkit-overflow-scrolling: touch;
   }
@@ -492,6 +492,10 @@
         <input type="checkbox" id="hideEmptyCols" onchange="renderLedger()" />
         Hide empty cols
       </label>
+    </div>
+    <div class="rep-actions" style="margin-bottom:8px;">
+      <button class="btn btn-primary btn-sm" onclick="exportLedgerFilteredExcel()">⬇ Filtered View (.xlsx)</button>
+      <button class="btn btn-dark btn-sm" onclick="exportLedgerFullWorkbook()">📊 Full 4-Sheet (.xlsx)</button>
     </div>
     <div id="ledgerList"></div>
   </section>
@@ -3565,6 +3569,192 @@ function deleteEntry(id) {
 }
 
 /* ==================== EXCEL IMPORT & EXPORT ==================== */
+/* ==================== LEDGER EXCEL EXPORTS (v8.4 — OPTION B) ==================== */
+function getLedgerFilteredContext() {
+  const q = (document.getElementById('ledgerSearch')?.value || '').toLowerCase().trim();
+  const matched = state.entries.filter(e => {
+    if (ledgerFilter === 'pending') { if (e.type !== 'outward' || (e.lrNo && e.dispDate)) return false; }
+    else if (ledgerFilter !== 'all' && e.type !== ledgerFilter) return false;
+    if (!q) return true;
+    const prodMatch = Object.keys(e.items || {}).some(pid => (state.products[pid]?.name || '').toLowerCase().includes(q));
+    return (e.party || '').toLowerCase().includes(q) || String(e.invNo || '').toLowerCase().includes(q) || prodMatch;
+  });
+  const { stats } = computeStats();
+  const hideEmpty = !!document.getElementById('hideEmptyCols')?.checked;
+  let visibleProds = stats;
+  if (hideEmpty) {
+    const usedIds = new Set();
+    matched.forEach(e => Object.keys(e.items || {}).forEach(pid => { if (e.items[pid]) usedIds.add(Number(pid)); }));
+    if (ledgerFilter === 'all' && !q) {
+      stats.forEach(p => { if (p.opening || p.stock) usedIds.add(p.id); });
+    }
+    visibleProds = stats.filter(p => usedIds.has(p.id));
+    if (!visibleProds.length) visibleProds = stats.slice(0, 8);
+  }
+  return { q, matched, stats, visibleProds, hideEmpty };
+}
+
+function buildMatrixSheetData(entries, visibleProds, filterMode, searchQ) {
+  const inwardRows = entries.filter(e => e.type === 'inward' || e.type === 'return');
+  const outwardRows = entries.filter(e => e.type === 'outward');
+
+  const filterLabels = { all: 'All Entries', inward: 'Inward (Pune)', outward: 'Outward Sales', pending: 'Pending LR', return: 'Sales Returns' };
+  const rows = [
+    ['FINOZEN NUTRIGATION LLP — STOCK LEDGER', state.godown || 'Anantapur Godown', `Filter: ${filterLabels[filterMode] || filterMode}`, searchQ ? `Search: ${searchQ}` : '', `Exported: ${formatDDMMYYYY(new Date())}`],
+    [],
+    ['Date', 'Type', 'Party / Dealer', 'Invoice / Ref No', 'Amount (₹)', ...visibleProds.map(p => p.name), 'Total Bags', 'Total MT', 'E-Way Bill', 'LR No', 'Dispatch Date', 'Transporter', 'Vehicle No'],
+    ['', '', 'Each Bag / Box', '', '', ...visibleProds.map(p => p.pkg || ''), '', '', '', '', '', '', '']
+  ];
+
+  const pushEntryRow = (e) => {
+    const qtys = visibleProds.map(p => (e.items && e.items[String(p.id)]) ? Number(e.items[String(p.id)]) : '');
+    const totBags = visibleProds.reduce((a, p) => a + (Number(e.items?.[String(p.id)]) || 0), 0);
+    const totKg = visibleProds.reduce((a, p) => a + (Number(e.items?.[String(p.id)]) || 0) * getUnitKg(p.pkg), 0);
+    rows.push([
+      fmtDateShort(e.date),
+      String(e.type || '').toUpperCase(),
+      e.party || '',
+      e.invNo || '',
+      e.amt ? Number(e.amt) : '',
+      ...qtys,
+      totBags || 0,
+      Number((totKg / 1000).toFixed(3)),
+      e.eway || '',
+      e.lrNo || '',
+      fmtDateShort(e.dispDate || ''),
+      e.transporter || '',
+      e.vehNo || ''
+    ]);
+  };
+
+  if (filterMode !== 'outward' && filterMode !== 'pending') {
+    if (!searchQ) {
+      const obTot = visibleProds.reduce((a, p) => a + p.opening, 0);
+      const obMT = visibleProds.reduce((a, p) => a + p.opening * getUnitKg(p.pkg), 0) / 1000;
+      rows.push(['', 'OPENING', 'Opening Balance FY 25-26', '', '', ...visibleProds.map(p => p.opening), obTot, Number(obMT.toFixed(3)), '', '', '', '', '']);
+    }
+    inwardRows.forEach(pushEntryRow);
+
+    const recSums = visibleProds.map(p => inwardRows.reduce((a, e) => a + (Number(e.items?.[String(p.id)]) || 0), 0));
+    const recTot = recSums.reduce((a, b) => a + b, 0);
+    const recMT = visibleProds.reduce((a, p, i) => a + recSums[i] * getUnitKg(p.pkg), 0) / 1000;
+    const recAmt = inwardRows.reduce((a, e) => a + (Number(e.amt) || 0), 0);
+    rows.push(['', 'SUBTOTAL', 'RECEIVED IN 2026-27', inwardRows.length, recAmt || '', ...recSums, recTot, Number(recMT.toFixed(3)), '', '', '', '', '']);
+
+    if (!searchQ && filterMode === 'all') {
+      const obRecSums = visibleProds.map((p, i) => p.opening + recSums[i]);
+      const obRecTot = obRecSums.reduce((a, b) => a + b, 0);
+      const obRecMT = visibleProds.reduce((a, p, i) => a + obRecSums[i] * getUnitKg(p.pkg), 0) / 1000;
+      rows.push(['', 'SUBTOTAL', 'Opening + Received (26-27)', '', '', ...obRecSums, obRecTot, Number(obRecMT.toFixed(3)), '', '', '', '', '']);
+    }
+  }
+
+  if (filterMode === 'all' || filterMode === 'outward' || filterMode === 'pending') {
+    outwardRows.forEach(pushEntryRow);
+
+    const outSums = visibleProds.map(p => outwardRows.reduce((a, e) => a + (Number(e.items?.[String(p.id)]) || 0), 0));
+    const outTot = outSums.reduce((a, b) => a + b, 0);
+    const outMT = visibleProds.reduce((a, p, i) => a + outSums[i] * getUnitKg(p.pkg), 0) / 1000;
+    const outAmt = outwardRows.reduce((a, e) => a + (Number(e.amt) || 0), 0);
+    const totLabel = filterMode === 'pending' ? 'Total Pending LR' : 'Total Sales (26-27)';
+    rows.push(['', 'SUBTOTAL', totLabel, outwardRows.length, outAmt || '', ...outSums, outTot, Number(outMT.toFixed(3)), '', '', '', '', '']);
+  }
+
+  if (!searchQ && (filterMode === 'all' || filterMode === 'outward')) {
+    const closeTot = visibleProds.reduce((a, p) => a + p.stock, 0);
+    const closeMT = visibleProds.reduce((a, p) => a + Math.max(0, p.stock) * getUnitKg(p.pkg), 0) / 1000;
+    rows.push(['', 'CLOSING', 'Stock at Godown', '', '', ...visibleProds.map(p => p.stock), closeTot, Number(closeMT.toFixed(3)), '', '', '', '', '']);
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 12 }, { wch: 10 }, { wch: 30 }, { wch: 14 }, { wch: 13 },
+    ...visibleProds.map(() => ({ wch: 13 })),
+    { wch: 11 }, { wch: 10 }, { wch: 16 }, { wch: 14 }, { wch: 13 }, { wch: 18 }, { wch: 14 }
+  ];
+  return ws;
+}
+
+function buildCompactLedgerSheet(title, entries) {
+  const rows = [
+    [title, state.godown || 'Anantapur Godown', `Exported: ${formatDDMMYYYY(new Date())}`],
+    [],
+    ['Date', 'Type', 'Party / Dealer', 'Invoice / Ref No', 'Amount (₹)', 'Total Bags', 'Total MT', 'E-Way Bill', 'LR No', 'Dispatch Date', 'Transporter', 'Vehicle No', 'Items Breakup']
+  ];
+  let sumAmt = 0, sumBags = 0, sumKg = 0;
+  entries.forEach(e => {
+    const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
+    const kg = getEntryKg(e);
+    const amt = Number(e.amt) || 0;
+    sumAmt += amt; sumBags += bags; sumKg += kg;
+    const itemStr = Object.entries(e.items || {}).map(([pid, q]) => `${state.products[pid]?.name || ('SKU #' + pid)}: ${q}`).join(' | ');
+    rows.push([
+      fmtDateShort(e.date),
+      String(e.type || '').toUpperCase(),
+      e.party || '',
+      e.invNo || '',
+      amt || '',
+      bags,
+      Number((kg / 1000).toFixed(3)),
+      e.eway || '',
+      e.lrNo || '',
+      fmtDateShort(e.dispDate || ''),
+      e.transporter || '',
+      e.vehNo || '',
+      itemStr
+    ]);
+  });
+  rows.push(['', 'TOTAL', `${entries.length} Entries`, '', Math.round(sumAmt), sumBags, Number((sumKg / 1000).toFixed(3)), '', '', '', '', '', '']);
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 12 }, { wch: 10 }, { wch: 30 }, { wch: 14 }, { wch: 13 },
+    { wch: 11 }, { wch: 10 }, { wch: 16 }, { wch: 14 }, { wch: 13 },
+    { wch: 18 }, { wch: 14 }, { wch: 52 }
+  ];
+  return ws;
+}
+
+function exportLedgerFilteredExcel() {
+  if (!window.XLSX) return showToast('Excel engine not loaded (needs internet once)');
+  const { q, matched, visibleProds } = getLedgerFilteredContext();
+  if (!matched.length && (q || ledgerFilter !== 'all')) {
+    return showToast('No matching ledger rows to export');
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = buildMatrixSheetData(matched, visibleProds, ledgerFilter, q);
+  XLSX.utils.book_append_sheet(wb, ws, 'Filtered Ledger');
+  const tag = ledgerFilter === 'all' ? (q ? 'Search' : 'All') : ledgerFilter.toUpperCase();
+  const dt = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `FinoZen_Ledger_${tag}_${dt}.xlsx`);
+  showToast(`Exported ${matched.length} ledger rows (.xlsx)!`);
+}
+
+function exportLedgerFullWorkbook() {
+  if (!window.XLSX) return showToast('Excel engine not loaded (needs internet once)');
+  const { stats } = computeStats();
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Full 26-27 Matrix
+  const wsMatrix = buildMatrixSheetData(state.entries, stats, 'all', '');
+  XLSX.utils.book_append_sheet(wb, wsMatrix, 'Full 26-27 Matrix');
+
+  // Sheet 2: Outward Sales
+  const outward = state.entries.filter(e => e.type === 'outward');
+  XLSX.utils.book_append_sheet(wb, buildCompactLedgerSheet('OUTWARD DEALER SALES LEDGER', outward), 'Outward Sales');
+
+  // Sheet 3: Inward & Returns
+  const inwardRet = state.entries.filter(e => e.type === 'inward' || e.type === 'return');
+  XLSX.utils.book_append_sheet(wb, buildCompactLedgerSheet('INWARD (PUNE) & SALES RETURNS', inwardRet), 'Inward & Returns');
+
+  // Sheet 4: Pending LR
+  const pendingLr = outward.filter(e => !(e.lrNo && e.dispDate));
+  XLSX.utils.book_append_sheet(wb, buildCompactLedgerSheet('PENDING LR / DISPATCH TRACKER', pendingLr), 'Pending LR');
+
+  const dt = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `FinoZen_Full_Ledger_4Sheet_${dt}.xlsx`);
+  showToast('Full 4-Sheet Ledger Excel downloaded!');
+}
+
 function exportExcel() {
   if (!window.XLSX) return showToast('Excel engine not loaded (needs internet once)');
   const { stats } = computeStats();
