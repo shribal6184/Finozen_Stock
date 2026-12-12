@@ -350,6 +350,20 @@
   .badge-excess { display:inline-block; background:#dbeafe; color:#1d4ed8; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; }
   .badge-dmg { display:inline-block; background:#fef3c7; color:#92400e; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; margin-left:4px; }
 
+
+  /* v8.5 Missing Invoice Sequence Bar */
+  .gap-bar {
+    background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid #d97706;
+    border-radius:10px; padding:8px 10px; margin-bottom:8px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    font-size:12px; color:#92400e;
+  }
+  .gap-bar b { color:#78350f; }
+  .gap-pill {
+    display:inline-block; background:#fef3c7; border:1px solid #f59e0b; color:#92400e;
+    font-weight:800; font-size:11.5px; padding:2px 7px; border-radius:6px; margin:2px;
+  }
+
 </style>
 </head>
 <body>
@@ -442,7 +456,7 @@
         </div>
         <div class="field">
           <label id="mInvLabel">Invoice No</label>
-          <input type="text" id="mInvNo" placeholder="e.g. 317" />
+          <input type="text" id="mInvNo" placeholder="e.g. 317" oninput="checkManualInvGap()" />
         </div>
         <div class="field full">
           <label id="mPartyLabel">Dealer / Party Name</label>
@@ -458,6 +472,8 @@
           <input type="text" id="mEway" placeholder="Optional" />
         </div>
       </div>
+
+      <div id="mInvGapAlert"></div>
 
       <div class="field" style="margin-bottom:8px;">
         <label>Add Products to Entry</label>
@@ -497,6 +513,7 @@
       <button class="btn btn-primary btn-sm" onclick="exportLedgerFilteredExcel()">⬇ Filtered View (.xlsx)</button>
       <button class="btn btn-dark btn-sm" onclick="exportLedgerFullWorkbook()">📊 Full 4-Sheet (.xlsx)</button>
     </div>
+    <div id="ledgerGapBar"></div>
     <div id="ledgerList"></div>
   </section>
 
@@ -1292,6 +1309,7 @@ function renderPdfQueue() {
       <div class="muted-sm" style="margin-bottom:8px;">${esc(doc.pagesNote)} ${doc.fullInvNo ? '&bull; Ref: ' + esc(doc.fullInvNo) : ''}</div>
 
       ${doc.isDuplicate ? `<div class="alert alert-danger">⚠ Duplicate Alert: Invoice #${esc(doc.invNo)} is already in your register! Check before saving again.</div>` : ''}
+      ${(() => { const g = getGapsBeforeInvoice(doc.invNo, doc.type, doc.party); return g.length ? `<div class="alert alert-warn">${esc(formatGapText(g, parseOutwardInvNum(doc.invNo)))}</div>` : ''; })()}
 
       <div class="seg-ctrl">
         <button class="seg-btn ${doc.type==='outward'?'active':''}" onclick="parsedQueue[${idx}].type='outward';renderPdfQueue()">Outward Sale</button>
@@ -1301,7 +1319,7 @@ function renderPdfQueue() {
 
       <div class="form-grid">
         <div class="field"><label>Date</label><input type="date" value="${esc(doc.date)}" onchange="parsedQueue[${idx}].date=this.value" /></div>
-        <div class="field"><label>Invoice / Ref No</label><input type="text" value="${esc(doc.invNo)}" onchange="parsedQueue[${idx}].invNo=this.value" /></div>
+        <div class="field"><label>Invoice / Ref No</label><input type="text" value="${esc(doc.invNo)}" onchange="parsedQueue[${idx}].invNo=this.value;renderPdfQueue()" /></div>
         <div class="field full"><label>Party / Dealer</label><input type="text" value="${esc(doc.party)}" onchange="parsedQueue[${idx}].party=this.value" /></div>
         <div class="field"><label>Invoice Value (₹)</label><input type="number" value="${doc.amt}" onchange="parsedQueue[${idx}].amt=parseFloat(this.value)||0" /></div>
         <div class="field"><label>E-Way Bill</label><input type="text" value="${esc(doc.eway)}" onchange="parsedQueue[${idx}].eway=this.value" /></div>
@@ -1386,6 +1404,7 @@ function setManualType(t, btn) {
   document.getElementById('mPartyLabel').textContent = t === 'inward' ? 'Source (e.g. From Pune)' : 'Dealer / Party Name';
   document.getElementById('mParty').value = t === 'inward' ? 'From Pune' : '';
   document.getElementById('mInvLabel').textContent = t === 'return' ? 'Return Ref (SR/...)' : 'Invoice / Challan No';
+  checkManualInvGap();
 }
 
 function renderManualProducts() {
@@ -1437,6 +1456,14 @@ function saveManualEntry() {
   if (invNo && state.entries.some(e => e.type === manualType && String(e.invNo).trim().toLowerCase() === invNo.toLowerCase())) {
     if (!confirm(`Ref/Invoice #${invNo} already exists. Save anyway?`)) return;
   }
+  const seqGaps = getGapsBeforeInvoice(invNo, manualType, party);
+  if (seqGaps.length) {
+    if (!confirm(`${formatGapText(seqGaps, parseOutwardInvNum(invNo))}\n\nSave Invoice #${invNo} anyway?`)) return;
+  }
+  const enteredNum = parseOutwardInvNum(invNo);
+  if (manualType === 'outward' && enteredNum && Array.isArray(state.cancelledInvs)) {
+    state.cancelledInvs = state.cancelledInvs.filter(x => Number(x) !== enteredNum);
+  }
 
   state.entries.push({
     id: 'man_' + Date.now(),
@@ -1457,6 +1484,186 @@ function saveManualEntry() {
   saveState();
   showToast('Entry saved & stock updated!');
   switchTab('stock');
+}
+
+/* ==================== OUTWARD INVOICE SORTING & MISSING SEQUENCE ALERTS (v8.5) ==================== */
+function isDealerOutward(e) {
+  return e && e.type === 'outward' && !/transfer/i.test(e.party || '');
+}
+
+function parseOutwardInvNum(invNo) {
+  const s = String(invNo || '').trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return parseInt(s, 10);
+  if (s.includes('/')) {
+    const tail = s.split('/').pop();
+    if (/^\d+$/.test(tail)) return parseInt(tail, 10);
+  }
+  return null;
+}
+
+function sortOutwardByInv(list, desc = false) {
+  return list.slice().sort((a, b) => {
+    const aDealer = isDealerOutward(a);
+    const bDealer = isDealerOutward(b);
+    const na = aDealer ? parseOutwardInvNum(a.invNo) : null;
+    const nb = bDealer ? parseOutwardInvNum(b.invNo) : null;
+    if (na !== null && nb !== null && na !== nb) return desc ? (nb - na) : (na - nb);
+    if (na !== null && nb === null) return desc ? -1 : -1;
+    if (na === null && nb !== null) return desc ? 1 : 1;
+    return String(a.date || '').localeCompare(String(b.date || ''));
+  });
+}
+
+function getCancelledInvSet() {
+  if (!Array.isArray(state.cancelledInvs)) state.cancelledInvs = [];
+  return new Set(state.cancelledInvs.map(n => parseInt(n, 10)).filter(n => n > 0));
+}
+
+function getOutwardSequenceInfo() {
+  const present = new Set();
+  let maxNum = 0;
+  state.entries.forEach(e => {
+    if (!isDealerOutward(e)) return;
+    const n = parseOutwardInvNum(e.invNo);
+    if (n && n > 0) {
+      present.add(n);
+      if (n > maxNum) maxNum = n;
+    }
+  });
+  const cancelled = getCancelledInvSet();
+  const missing = [];
+  for (let i = 1; i < maxNum; i++) {
+    if (!present.has(i) && !cancelled.has(i)) missing.push(i);
+  }
+  return { present, cancelled, maxNum, missing };
+}
+
+function getGapsBeforeInvoice(invNoStr, type, party) {
+  if (type !== 'outward' || /transfer/i.test(party || '')) return [];
+  const n = parseOutwardInvNum(invNoStr);
+  if (!n || n <= 1) return [];
+  const { present, cancelled, maxNum } = getOutwardSequenceInfo();
+  const gaps = [];
+  if (n > maxNum) {
+    for (let i = maxNum + 1; i < n; i++) {
+      if (!present.has(i) && !cancelled.has(i)) gaps.push(i);
+    }
+  } else {
+    // Check immediate predecessor if entering a middle number
+    if (n > 1 && !present.has(n - 1) && !cancelled.has(n - 1)) {
+      gaps.push(n - 1);
+    }
+  }
+  return gaps;
+}
+
+function formatGapText(gaps, targetNum) {
+  if (!gaps.length) return '';
+  const shown = gaps.slice(0, 6).map(x => '#' + x).join(', ');
+  const more = gaps.length > 6 ? ` +${gaps.length - 6} more` : '';
+  return `⚠ Sequence Gap Detected: Outward Invoice ${shown}${more} ${gaps.length === 1 ? 'is' : 'are'} missing before #${targetNum}.`;
+}
+
+function checkManualInvGap() {
+  const box = document.getElementById('mInvGapAlert');
+  if (!box) return;
+  const invVal = document.getElementById('mInvNo')?.value || '';
+  const partyVal = document.getElementById('mParty')?.value || '';
+  const gaps = getGapsBeforeInvoice(invVal, manualType, partyVal);
+  if (gaps.length) {
+    box.innerHTML = `<div class="alert alert-warn" style="margin-top:0;">${esc(formatGapText(gaps, parseOutwardInvNum(invVal)))}</div>`;
+  } else {
+    box.innerHTML = '';
+  }
+}
+
+function renderLedgerGapBar() {
+  const bar = document.getElementById('ledgerGapBar');
+  if (!bar) return;
+  if (ledgerFilter === 'inward' || ledgerFilter === 'return') {
+    bar.innerHTML = '';
+    return;
+  }
+  const { missing, cancelled } = getOutwardSequenceInfo();
+  if (!missing.length && !cancelled.size) {
+    bar.innerHTML = '';
+    return;
+  }
+  if (!missing.length) {
+    bar.innerHTML = `<div class="gap-bar" style="background:#ecfdf5;border-color:#a7f3d0;border-left-color:#059669;color:#065f46;">
+      <span>✓ Outward invoice sequence complete (${cancelled.size} cancelled)</span>
+      <button class="btn btn-outline btn-sm" onclick="openMissingInvModal()">Manage</button>
+    </div>`;
+    return;
+  }
+  const preview = missing.slice(0, 6).map(n => '#' + n).join(', ') + (missing.length > 6 ? ` +${missing.length - 6} more` : '');
+  bar.innerHTML = `<div class="gap-bar">
+    <div style="flex:1;min-width:0;"><b>⚠ Missing Outward Invoices (${missing.length}):</b> ${preview}</div>
+    <button class="btn btn-outline btn-sm" style="flex-shrink:0;" onclick="openMissingInvModal()">View / Cancel</button>
+  </div>`;
+}
+
+function openMissingInvModal() {
+  const { missing, cancelled, maxNum } = getOutwardSequenceInfo();
+  const cancArr = [...cancelled].sort((a, b) => a - b);
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0;font-size:16px;">Outward Invoice Sequence (1 – ${maxNum})</h3>
+        <div class="muted-sm">${missing.length} missing &bull; ${cancArr.length} marked cancelled</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button>
+    </div>
+    ${missing.length ? `
+      <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;color:#b45309;">Missing Invoice Numbers</div>
+      <div style="max-height:42vh;overflow-y:auto;margin-bottom:12px;">
+        ${missing.map(n => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid var(--border);">
+            <b>Invoice #${n}</b>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="enterMissingInv(${n})">+ Enter</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleCancelInv(${n}, true)">Mark Cancelled</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : `<div class="alert alert-ok">✓ No missing outward invoice numbers!</div>`}
+
+    ${cancArr.length ? `
+      <div style="font-weight:700;font-size:12.5px;margin-bottom:6px;color:var(--muted);">Cancelled / Void Numbers (${cancArr.length})</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${cancArr.map(n => `
+          <span class="gap-pill" style="background:#f1f5f9;border-color:#cbd5e1;color:#475569;">
+            #${n} <a href="javascript:void(0)" onclick="toggleCancelInv(${n}, false)" style="color:#dc2626;text-decoration:none;margin-left:4px;font-weight:800;">×</a>
+          </span>
+        `).join('')}
+      </div>
+    ` : ''}
+  `);
+}
+
+function toggleCancelInv(num, isCancel) {
+  if (!Array.isArray(state.cancelledInvs)) state.cancelledInvs = [];
+  if (isCancel) {
+    if (!state.cancelledInvs.includes(num)) state.cancelledInvs.push(num);
+  } else {
+    state.cancelledInvs = state.cancelledInvs.filter(x => Number(x) !== num);
+  }
+  saveState();
+  renderLedgerGapBar();
+  openMissingInvModal();
+  showToast(isCancel ? `Invoice #${num} marked Cancelled` : `Invoice #${num} restored to Missing list`);
+}
+
+function enterMissingInv(num) {
+  closeModal();
+  switchTab('entry');
+  const outBtn = document.querySelector('#entryTypeSeg .seg-btn');
+  if (outBtn) setManualType('outward', outBtn);
+  document.getElementById('mInvNo').value = String(num);
+  checkManualInvGap();
+  document.getElementById('mParty').focus();
 }
 
 /* ==================== LEDGER ==================== */
@@ -1497,6 +1704,7 @@ function renderLedger() {
     return (e.party || '').toLowerCase().includes(q) || String(e.invNo || '').toLowerCase().includes(q) || prodMatch;
   });
 
+  renderLedgerGapBar();
   const el = document.getElementById('ledgerList');
   if (!matched.length && ledgerView === 'cards') {
     el.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No ledger entries found.</div>`;
@@ -1504,7 +1712,9 @@ function renderLedger() {
   }
 
   if (ledgerView === 'cards') {
-    const rows = matched.slice().reverse();
+    const outSorted = sortOutwardByInv(matched.filter(e => e.type === 'outward'), true);
+    const inSorted = matched.filter(e => e.type !== 'outward').slice().reverse();
+    const rows = ledgerFilter === 'outward' || ledgerFilter === 'pending' ? outSorted : [...outSorted, ...inSorted];
     el.innerHTML = rows.slice(0, 100).map(e => {
       const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
       return `<div class="ledger-row" onclick="openEntryModal('${esc(e.id)}')">
@@ -1542,7 +1752,7 @@ function renderLedger() {
   }
 
   const inwardRows = matched.filter(e => e.type === 'inward' || e.type === 'return');
-  const outwardRows = matched.filter(e => e.type === 'outward');
+  const outwardRows = sortOutwardByInv(matched.filter(e => e.type === 'outward'), false);
 
   const firstColLabel = ledgerFilter === 'outward' ? 'INVOICE DATE' : 'DATE OF RECEIVING';
   const secondColLabel = ledgerFilter === 'outward' ? 'DEALER NAME' : 'RECEIVED IN 2026-27';
@@ -3596,7 +3806,7 @@ function getLedgerFilteredContext() {
 
 function buildMatrixSheetData(entries, visibleProds, filterMode, searchQ) {
   const inwardRows = entries.filter(e => e.type === 'inward' || e.type === 'return');
-  const outwardRows = entries.filter(e => e.type === 'outward');
+  const outwardRows = sortOutwardByInv(entries.filter(e => e.type === 'outward'), false);
 
   const filterLabels = { all: 'All Entries', inward: 'Inward (Pune)', outward: 'Outward Sales', pending: 'Pending LR', return: 'Sales Returns' };
   const rows = [
@@ -3739,7 +3949,7 @@ function exportLedgerFullWorkbook() {
   XLSX.utils.book_append_sheet(wb, wsMatrix, 'Full 26-27 Matrix');
 
   // Sheet 2: Outward Sales
-  const outward = state.entries.filter(e => e.type === 'outward');
+  const outward = sortOutwardByInv(state.entries.filter(e => e.type === 'outward'), false);
   XLSX.utils.book_append_sheet(wb, buildCompactLedgerSheet('OUTWARD DEALER SALES LEDGER', outward), 'Outward Sales');
 
   // Sheet 3: Inward & Returns
