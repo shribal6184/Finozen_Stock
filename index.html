@@ -4153,23 +4153,37 @@ async function pushToCloud(silent) {
     if (!silent) showToast('Cloud sync failed: ' + e.message);
   }
 }
-async function pullFromCloud() {
-  const cfg = getCloudCfg();
-  if (!cfg.url) return showToast('Enter Firebase URL first');
+async function pullFromCloud(silent = false) {
+  let cfg = getCloudCfg();
+  const urlInp = document.getElementById('fbUrl');
+  const keyInp = document.getElementById('fbKey');
+  const typedUrl = urlInp ? urlInp.value.trim().replace(/\/+$/, '').replace(/\.json$/i, '') : '';
+  const typedKey = keyInp ? keyInp.value.trim().replace(/[.#$\[\]\/]/g, '_') : '';
+  if (typedUrl) {
+    cfg = { url: typedUrl, key: typedKey || cfg.key || 'finozen_anantapur_26_27' };
+    localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+  }
+  if (!cfg.url) {
+    if (!silent) showToast('Enter Firebase URL first');
+    return;
+  }
   try {
-    const res = await fetch(`${cfg.url}/${cfg.key}.json`);
+    const res = await fetch(`${cfg.url}/${cfg.key}.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (data && data.products && data.entries) {
       state = data;
       saveState(false);
       renderStock();
+      if (document.getElementById('tab-ledger')?.classList.contains('active')) renderLedger();
+      if (document.getElementById('tab-reports')?.classList.contains('active')) renderReports();
       updateSyncBadge('cloud', 'Cloud Synced');
-      showToast('Pulled latest cloud data!');
+      if (!silent) showToast('Pulled latest cloud data!');
     } else {
-      showToast('No cloud data found yet');
+      if (!silent) showToast('No cloud data found yet');
     }
   } catch (e) {
-    showToast('Pull failed: ' + e.message);
+    if (!silent) showToast('Pull failed: ' + e.message);
   }
 }
 
@@ -4208,7 +4222,10 @@ function closeModal() {
 // Init
 (function init() {
   const cfg = getCloudCfg();
-  if (cfg.url) updateSyncBadge('cloud', 'Cloud Ready');
+  if (cfg.url) {
+    updateSyncBadge('cloud', 'Syncing...');
+    pullFromCloud(true);
+  }
   renderStock();
 })();
 </script>
