@@ -1186,7 +1186,9 @@ function parseInvoiceData(fileName, lines, fullText) {
   else if (isTransfer || (/STOCK\s*TRANSFER|BRANCH\s*TRANSFER|DELIVERY\s*CHALLAN/i.test(fullText) && !/TAX\s*INVOICE/i.test(fullText))) type = 'inward';
   else if (/PUNE/i.test(lines.slice(0, 8).join(' ')) && /ANANTAPUR/i.test(fullText.slice(300))) type = 'inward';
 
-  const invMatch = fullText.match(/Invoice\s*No\s*:?\s*([A-Z0-9\/\-]+)/i) || fullText.match(/Challan\s*No\s*:?\s*([A-Z0-9\/\-]+)/i);
+  const invMatch = fullText.match(/Invoice\s*No\s*:?\s*([A-Z0-9\/\-]+)/i)
+    || fullText.match(/\b(AP\d+\/[A-Z0-9]+\/\d+)\b/i)
+    || fullText.match(/Challan\s*No\s*:?\s*([A-Z0-9\/\-]+)/i);
   const fullInvNo = invMatch ? invMatch[1].trim() : '';
   let shortInvNo = fullInvNo;
   if (fullInvNo.includes('/')) {
@@ -1194,9 +1196,11 @@ function parseInvoiceData(fileName, lines, fullText) {
     shortInvNo = /^\d+$/.test(tail) ? String(parseInt(tail, 10)) : tail;
   }
 
-  const dtMatch = fullText.match(/Invoice\s*Date\s*:?\s*(\d{2})[-\/](\d{2})[-\/](\d{4})/i) || fullText.match(/Date\s*:?\s*(\d{2})[-\/](\d{2})[-\/](\d{4})/i);
+  const dtMatch = fullText.match(/Invoice\s*Date\s*:?\s*(\d{2})[-\/](\d{2})[-\/](\d{4})/i)
+    || fullText.match(/Date\s*:?\s*(\d{2})[-\/](\d{2})[-\/](\d{4})/i)
+    || fullText.match(/\b(\d{2})[-\/](\d{2})[-\/](\d{4})\b/);
   const date = dtMatch ? `${dtMatch[3]}-${dtMatch[2]}-${dtMatch[1]}` : new Date().toISOString().slice(0, 10);
-  const ewayMatch = fullText.match(/E-?Way\s*Bill\s*No\s*:?\s*(\d{8,15})/i);
+  const ewayMatch = fullText.match(/E-?Way\s*-?Bill\s*No\s*:?\s*(\d{8,15})/i);
   const eway = ewayMatch ? ewayMatch[1] : '';
   const trMatch = fullText.match(/Transporter\s*Name\s*:?\s*([A-Z0-9\s\.&]+?)(?:\s{2,}|\n|Vehicle|$)/i);
   const transporter = trMatch ? trMatch[1].trim() : '';
@@ -1204,7 +1208,7 @@ function parseInvoiceData(fileName, lines, fullText) {
   let party = type === 'inward' ? 'From Pune' : '';
   const drMatch = fullText.match(/DR\d+\s*-\s*([A-Z0-9\s\.&,\-\/]+)/i);
   if (drMatch) {
-    party = drMatch[1].split(/DR\d+/i)[0].trim().replace(/\s+/g, ' ').trim();
+    party = drMatch[1].split(/DR\d+|H\.NO|MDL-|DIS-/i)[0].trim().replace(/\s+/g, ' ').trim();
   } else if (type === 'outward') {
     const recIdx = lines.findIndex(l => /Details\s*of\s*Recipient/i.test(l));
     if (recIdx >= 0 && lines[recIdx + 1]) party = lines[recIdx + 1].split(/Details\s*of/i)[0].trim();
@@ -1216,7 +1220,7 @@ function parseInvoiceData(fileName, lines, fullText) {
   const amt = amtMatch ? parseFloat(amtMatch[1].replace(/,/g, '')) : 0;
 
   const items = [];
-  const itemRx = /^(?:\d+\s+)?(.+?)\s+(\d{6,8})\s+(\d+(?:\.\d+)?)\s+(BAG|BAGS|BOX|BOXES|NOS|PCS|DRUM|CAN|BTL|PKT)/i;
+  const itemRx = /^(?:\d+\s+)?(.+?)\s+(\d{6,8})\s+(\d+(?:\.\d+)?)\s+(BAG|BAGS|BOX|BOXES|NOS|PCS|DRUM|CAN|BTL|PKT)\b/i;
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(itemRx);
     if (m) {
@@ -1234,8 +1238,37 @@ function parseInvoiceData(fileName, lines, fullText) {
       items.push({ itemCode, desc: desc.trim(), qty, uom, pid: matched.pid, method: matched.method });
     }
   }
-  const dupPdfEntry = shortInvNo ? findDuplicateEntry(shortInvNo, type) : null;
-  const isDuplicate = !!dupPdfEntry;
+
+  // Fallback for FinoZen invoices where batch/FNZ notes sit between description and HSN/Qty/BAG
+  if (!items.length) {
+    const codeLineRx = /^\d*\s*([A-Z]{2,}[A-Z0-9\-_]{3,})-(.+)$/i;
+    for (let i = 0; i < lines.length; i++) {
+      const cm = lines[i].match(codeLineRx);
+      if (!cm) continue;
+      const itemCode = cm[1].trim();
+      let descParts = [cm[2].trim()];
+      let foundQty = null, foundUom = 'BAG';
+      for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
+        const qm = lines[j].match(/\b(\d{6,8})\s+(\d+(?:\.\d+)?)\s+(BAG|BAGS|BOX|BOXES|NOS|PCS)\b/i)
+          || lines[j].match(/\b(\d+(?:\.\d+)?)\s+(BAG|BAGS|BOX|BOXES|NOS|PCS)\b/i);
+        if (qm) {
+          foundQty = parseFloat(qm[2] || qm[1]);
+          foundUom = (qm[3] || qm[2] || 'BAG').toUpperCase();
+          break;
+        }
+        if (!/^FNZ\//i.test(lines[j].trim())) descParts.push(lines[j].trim());
+      }
+      if (foundQty && foundQty > 0) {
+        const desc = descParts.join(' ').trim();
+        const matched = matchProduct(itemCode, desc);
+        items.push({ itemCode, desc, qty: foundQty, uom: foundUom, pid: matched.pid, method: matched.method });
+      }
+    }
+  }
+
+  const isDuplicate = typeof findDuplicateEntry === 'function'
+    ? !!(shortInvNo && findDuplicateEntry(shortInvNo, type))
+    : !!(shortInvNo && state.entries.some(e => e.type === type && String(e.invNo).trim().toLowerCase() === shortInvNo.toLowerCase()));
   return { fileName, type, fullInvNo, invNo: shortInvNo, date, party, amt, eway, transporter, items, isDuplicate };
 }
 
