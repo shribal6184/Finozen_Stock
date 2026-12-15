@@ -2261,6 +2261,213 @@ function renderReports() {
   else renderPuneIndent(box);
 }
 
+
+let _repPhotoBlob = null, _repPhotoName = '';
+function renderReportTableCanvas(title, subtitle, columns, rows, footerRow) {
+  const scale = 2, pad = 18, hdrBlockH = 62, thH = 38, trH = 34;
+  const colWidths = columns.map(c => c.w || 110);
+  const tableW = colWidths.reduce((a, b) => a + b, 0);
+  const totalW = tableW + pad * 2;
+  const totalH = pad * 2 + hdrBlockH + thH + Math.max(rows.length, 1) * trH + (footerRow ? trH + 4 : 0);
+  const canvas = document.createElement('canvas');
+  canvas.width = totalW * scale; canvas.height = totalH * scale;
+  const ctx = canvas.getContext('2d'); ctx.scale(scale, scale);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, totalW, totalH);
+  ctx.fillStyle = '#064e3b'; ctx.fillRect(pad, pad, tableW, hdrBlockH);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 20px Calibri, Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(title, pad + 14, pad + 22);
+  ctx.fillStyle = '#a7f3d0'; ctx.font = '14px Calibri, Arial, sans-serif';
+  ctx.fillText(subtitle, pad + 14, pad + 45);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px Calibri, Arial, sans-serif';
+  ctx.fillText(`Date: ${formatDDMMYYYY(new Date())}`, pad + tableW - 14, pad + 22);
+  ctx.fillStyle = '#d1fae5'; ctx.font = '13px Calibri, Arial, sans-serif';
+  ctx.fillText(state.godown || 'Anantapur Godown', pad + tableW - 14, pad + 45);
+  let y = pad + hdrBlockH;
+  function drawRow(vals, yTop, h, bg, textColor, isBold) {
+    let x = pad;
+    vals.forEach((v, i) => {
+      const w = colWidths[i];
+      ctx.fillStyle = bg; ctx.fillRect(x, yTop, w, h);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.strokeRect(x, yTop, w, h);
+      ctx.fillStyle = textColor; ctx.font = `${isBold ? 'bold ' : ''}14px Calibri, Arial, sans-serif`;
+      const align = columns[i].align || 'left'; ctx.textAlign = align; ctx.textBaseline = 'middle';
+      let txt = String(v ?? '');
+      while (ctx.measureText(txt).width > w - 14 && txt.length > 4) txt = txt.slice(0, -2) + '…';
+      const tx = align === 'right' ? x + w - 8 : align === 'center' ? x + w / 2 : x + 8;
+      ctx.fillText(txt, tx, yTop + h / 2);
+      x += w;
+    });
+  }
+  drawRow(columns.map(c => c.label), y, thH, '#b4c6e7', '#0f172a', true); y += thH;
+  rows.forEach((r, idx) => { drawRow(r, y, trH, idx % 2 === 0 ? '#ffffff' : '#f8fafc', '#0f172a', false); y += trH; });
+  if (footerRow) drawRow(footerRow, y, trH, '#dcfce7', '#064e3b', true);
+  return canvas;
+}
+
+function openReportPhotoModal(title, subtitle, columns, rows, footerRow, filenameBase) {
+  const canvas = renderReportTableCanvas(title, subtitle, columns, rows, footerRow);
+  _repPhotoName = `${filenameBase}_${formatDDMMYYYY(new Date())}.png`;
+  const dataUrl = canvas.toDataURL('image/png');
+  canvas.toBlob(b => { _repPhotoBlob = b; }, 'image/png');
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div><h3 style="margin:0;font-size:15.5px;">${esc(title)}</h3><div class="muted-sm">${esc(subtitle)}</div></div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:52vh;margin-bottom:12px;background:#fff;">
+      <img src="${dataUrl}" alt="Report Photo" style="width:100%;display:block;" />
+    </div>
+    <div style="display:grid;gap:8px;">
+      <button class="btn btn-wa btn-block" onclick="triggerRepPhotoShare('${esc(title)}')">Share Photo to WhatsApp</button>
+      <button class="btn btn-outline btn-sm btn-block" onclick="downloadRepPhoto()">Download PNG Photo</button>
+    </div>
+  `);
+}
+
+async function triggerRepPhotoShare(title) {
+  if (!_repPhotoBlob) return;
+  const file = new File([_repPhotoBlob], _repPhotoName, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return; } catch (e) {}
+  }
+  downloadRepPhoto(); showToast('Report PNG downloaded! Attach in WhatsApp.');
+}
+
+function downloadRepPhoto() {
+  if (!_repPhotoBlob) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(_repPhotoBlob); a.download = _repPhotoName; a.click();
+  showToast('Report PNG downloaded!');
+}
+
+
+function shareDealerReportPhoto() {
+  const { list } = getDealerData(repMonthFilter);
+  const topRows = list.slice(0, 40);
+  const cols = [
+    { label: '#', w: 42, align: 'center' },
+    { label: 'Dealer Name', w: 340, align: 'left' },
+    { label: 'Inv', w: 58, align: 'center' },
+    { label: 'Bags', w: 80, align: 'right' },
+    { label: 'MT', w: 80, align: 'right' },
+    { label: 'Value (₹)', w: 135, align: 'right' }
+  ];
+  const rows = topRows.map((d, i) => [i + 1, d.name, d.invs, d.bags, (d.kg / 1000).toFixed(2), fmtINR(d.amt)]);
+  const sub = repMonthFilter === 'all' ? `${state.godown} • Full FY 2026-27` : `${state.godown} • ${fmtMonthLabel(repMonthFilter)}`;
+  openReportPhotoModal(
+    'DEALER-WISE SALES REPORT',
+    sub,
+    cols,
+    rows,
+    ['', `TOTAL (${list.length})`, list.reduce((a, d) => a + d.invs, 0), list.reduce((a, d) => a + d.bags, 0), (list.reduce((a, d) => a + d.kg, 0) / 1000).toFixed(2), fmtINR(list.reduce((a, d) => a + d.amt, 0))],
+    'FinoZen_Dealer_Sales'
+  );
+}
+
+function exportDealerReportExcel() {
+  if (!window.XLSX) return showToast('Excel engine not loaded');
+  const { list } = getDealerData(repMonthFilter);
+  const wb = XLSX.utils.book_new();
+  const s1 = [['S.No', 'Dealer Name', 'Invoices', 'Total Bags', 'Total MT', 'Total Sales Value (₹)']];
+  list.forEach((d, i) => s1.push([i + 1, d.name, d.invs, d.bags, Number((d.kg / 1000).toFixed(3)), Math.round(d.amt)]));
+  s1.push(['', `TOTAL (${list.length})`, list.reduce((a, d) => a + d.invs, 0), list.reduce((a, d) => a + d.bags, 0), Number((list.reduce((a, d) => a + d.kg, 0) / 1000).toFixed(3)), Math.round(list.reduce((a, d) => a + d.amt, 0))]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Dealer Sales');
+  XLSX.writeFile(wb, `FinoZen_Dealer_Sales_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  showToast('Dealer Sales Excel downloaded!');
+}
+
+function getMonthlyRowsData() {
+  const months = {};
+  state.entries.forEach(e => {
+    const ym = (e.date && /^\d{4}-\d{2}/.test(e.date)) ? e.date.slice(0, 7) : 'Undated';
+    if (!months[ym]) months[ym] = { ym, outInvs: 0, outBags: 0, outKg: 0, outAmt: 0, inBags: 0 };
+    const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
+    if (e.type === 'outward') { months[ym].outInvs++; months[ym].outBags += bags; months[ym].outKg += getEntryKg(e); months[ym].outAmt += Number(e.amt) || 0; }
+    else months[ym].inBags += bags;
+  });
+  return Object.values(months).sort((a, b) => b.ym.localeCompare(a.ym));
+}
+
+function shareMonthlyReportPhoto() {
+  const rowsData = getMonthlyRowsData();
+  const cols = [
+    { label: 'Month', w: 120, align: 'left' },
+    { label: 'Invoices', w: 85, align: 'center' },
+    { label: 'Inward', w: 95, align: 'right' },
+    { label: 'Outward', w: 95, align: 'right' },
+    { label: 'Out MT', w: 90, align: 'right' },
+    { label: 'Sales (₹)', w: 145, align: 'right' }
+  ];
+  const rows = rowsData.map(r => [fmtMonthLabel(r.ym), r.outInvs, r.inBags || 0, r.outBags, (r.outKg / 1000).toFixed(2), fmtINR(r.outAmt)]);
+  openReportPhotoModal(
+    'MONTHLY SUMMARY REPORT',
+    `${state.godown} • FY 2026-27`,
+    cols,
+    rows,
+    ['TOTAL', rowsData.reduce((a, r) => a + r.outInvs, 0), rowsData.reduce((a, r) => a + r.inBags, 0), rowsData.reduce((a, r) => a + r.outBags, 0), (rowsData.reduce((a, r) => a + r.outKg, 0) / 1000).toFixed(2), fmtINR(rowsData.reduce((a, r) => a + r.outAmt, 0))],
+    'FinoZen_Monthly_Summary'
+  );
+}
+
+function exportMonthlyReportExcel() {
+  if (!window.XLSX) return showToast('Excel engine not loaded');
+  const rowsData = getMonthlyRowsData();
+  const wb = XLSX.utils.book_new();
+  const s1 = [['Month', 'Outward Invoices', 'Inward Bags', 'Outward Bags', 'Outward MT', 'Outward Sales Value (₹)']];
+  rowsData.forEach(r => s1.push([fmtMonthLabel(r.ym), r.outInvs, r.inBags, r.outBags, Number((r.outKg / 1000).toFixed(3)), Math.round(r.outAmt)]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Monthly Summary');
+  XLSX.writeFile(wb, `FinoZen_Monthly_Summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  showToast('Monthly Summary Excel downloaded!');
+}
+
+function getGradeRowsData() {
+  const { stats } = computeStats();
+  const byProd = stats.map(p => ({ ...p, sold: 0, soldMT: 0 }));
+  state.entries.forEach(e => {
+    if (e.type !== 'outward') return;
+    for (const [pidStr, qtyVal] of Object.entries(e.items || {})) {
+      const pid = Number(pidStr), qty = Number(qtyVal) || 0;
+      if (!byProd[pid]) continue;
+      byProd[pid].sold += qty;
+      byProd[pid].soldMT += (qty * getUnitKg(byProd[pid].pkg)) / 1000;
+    }
+  });
+  const tot = byProd.reduce((a, g) => a + g.sold, 0) || 1;
+  byProd.forEach(g => g.sharePct = (g.sold / tot) * 100);
+  return byProd.filter(g => g.sold > 0 || g.stock > 0).sort((a, b) => b.sold - a.sold);
+}
+
+function shareGradeReportPhoto() {
+  const list = getGradeRowsData();
+  const cols = [
+    { label: '#', w: 42, align: 'center' },
+    { label: 'Grade / Product', w: 360, align: 'left' },
+    { label: 'Sold', w: 85, align: 'right' },
+    { label: 'Sold MT', w: 85, align: 'right' },
+    { label: 'Share %', w: 80, align: 'right' },
+    { label: 'Stock', w: 85, align: 'right' }
+  ];
+  const rows = list.slice(0, 40).map((g, i) => [i + 1, g.name, g.sold, g.soldMT.toFixed(2), g.sharePct.toFixed(1) + '%', g.stock]);
+  openReportPhotoModal(
+    'GRADE-WISE ANALYSIS REPORT',
+    `${state.godown} • FY 2026-27`,
+    cols,
+    rows,
+    ['', `TOTAL (${list.length} SKUs)`, list.reduce((a, g) => a + g.sold, 0), list.reduce((a, g) => a + g.soldMT, 0).toFixed(2), '100%', list.reduce((a, g) => a + g.stock, 0)],
+    'FinoZen_Grade_Analysis'
+  );
+}
+
+function exportGradeReportExcel() {
+  if (!window.XLSX) return showToast('Excel engine not loaded');
+  const list = getGradeRowsData();
+  const wb = XLSX.utils.book_new();
+  const s1 = [['S.No', 'Product / Grade', 'Pack', 'Opening', 'Inward + Return', 'Sold Bags', 'Sold MT', 'Sales Share %', 'Closing Stock']];
+  list.forEach((g, i) => s1.push([i + 1, g.name, g.pkg, g.opening, g.inward + g.returns, g.sold, Number(g.soldMT.toFixed(3)), Number(g.sharePct.toFixed(2)), g.stock]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s1), 'Grade Analysis');
+  XLSX.writeFile(wb, `FinoZen_Grade_Analysis_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  showToast('Grade Analysis Excel downloaded!');
+}
+
 function getDealerData(monthFilter = 'all') {
   const map = {}; const months = getAllMonths();
   state.entries.filter(e => e.type === 'outward').forEach(e => {
@@ -2288,6 +2495,10 @@ function renderDealerReport(box) {
       <input type="text" id="dealerRepSearch" value="${esc(q)}" placeholder="Search ${list.length} dealers..." oninput="renderReports()" />
       <select style="width:auto;" onchange="repMonthFilter=this.value;renderReports()">${monthOpts}</select>
     </div>
+    <div class="rep-actions">
+      <button class="btn btn-wa btn-sm" onclick="shareDealerReportPhoto()">Share Photo (WA)</button>
+      <button class="btn btn-primary btn-sm" onclick="exportDealerReportExcel()">Download Excel (.xlsx)</button>
+    </div>
     <div class="card" style="padding:10px 12px;">
       <div class="card-title"><span>Dealer Sales (${esc(state.godown)})</span><span class="muted-sm">${filtered.length} dealers</span></div>
       <table class="rep-table">
@@ -2314,6 +2525,10 @@ function renderMonthlyReport(box) {
   const totMT = rows.reduce((a, r) => a + r.outKg, 0) / 1000;
   const totAmt = rows.reduce((a, r) => a + r.outAmt, 0);
   box.innerHTML = `
+    <div class="rep-actions">
+      <button class="btn btn-wa btn-sm" onclick="shareMonthlyReportPhoto()">Share Photo (WA)</button>
+      <button class="btn btn-primary btn-sm" onclick="exportMonthlyReportExcel()">Download Excel (.xlsx)</button>
+    </div>
     <div class="kpi-grid">
       <div class="kpi"><label>FY 26-27 Outward MT</label><div class="val">${totMT.toFixed(2)} MT</div><div class="sub">${totBags.toLocaleString('en-IN')} bags</div></div>
       <div class="kpi"><label>FY 26-27 Sales</label><div class="val">${fmtINR(totAmt)}</div><div class="sub">${rows.length} months</div></div>
@@ -2344,7 +2559,12 @@ function renderGradeAnalysis(box) {
   const tot = byProd.reduce((a, g) => a + g.sold, 0) || 1;
   byProd.forEach(g => g.sharePct = (g.sold / tot) * 100);
   const list = byProd.filter(g => g.sold > 0 || g.stock > 0).sort((a, b) => b.sold - a.sold);
-  box.innerHTML = `<div class="card" style="padding:10px 12px;">
+  box.innerHTML = `
+    <div class="rep-actions">
+      <button class="btn btn-wa btn-sm" onclick="shareGradeReportPhoto()">Share Photo (WA)</button>
+      <button class="btn btn-primary btn-sm" onclick="exportGradeReportExcel()">Download Excel (.xlsx)</button>
+    </div>
+    <div class="card" style="padding:10px 12px;">
     <div class="card-title"><span>Grade-Wise Analysis</span></div>
     <table class="rep-table">
       <thead><tr><th>Grade</th><th class="num-r">Sold</th><th class="num-r">MT</th><th class="num-r">Stock</th></tr></thead>
