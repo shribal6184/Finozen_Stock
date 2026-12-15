@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#065f46" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>FinoZen Stock Manager v8.5.3</title>
+<title>FinoZen Stock Manager v8.6.0</title>
 <script>
 if (location.protocol.startsWith('http')) {
   const m = document.createElement('link');
@@ -160,7 +160,7 @@ if (location.protocol.startsWith('http')) {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
     background: #e2e8f0; padding: 4px; border-radius: 11px; margin-bottom: 12px;
   }
-  .seg-ctrl.seg-6 { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .seg-ctrl.seg-6 { grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .seg-btn {
     border: none; background: transparent; padding: 8px 6px; border-radius: 8px;
     font-weight: 700; font-size: 12px; color: var(--muted); cursor: pointer;
@@ -465,6 +465,8 @@ if (location.protocol.startsWith('http')) {
   <!-- TAB 6: REPORTS & PUNE INDENT -->
   <section id="tab-reports" class="tab-view">
     <div class="seg-ctrl seg-6" id="repSeg">
+      <button class="seg-btn" data-rv="dash" onclick="setReportView('dash', this)">Dashboard</button>
+      <button class="seg-btn" data-rv="daily" onclick="setReportView('daily', this)">Daily Close</button>
       <button class="seg-btn active" data-rv="dealers" onclick="setReportView('dealers', this)">Dealers</button>
       <button class="seg-btn" data-rv="monthly" onclick="setReportView('monthly', this)">Monthly</button>
       <button class="seg-btn" data-rv="grades" onclick="setReportView('grades', this)">Grades</button>
@@ -557,6 +559,7 @@ if (location.protocol.startsWith('http')) {
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>function normalizeInvKey(invNo) {
   const s = String(invNo || '').trim().toLowerCase();
   if (!s) return '';
@@ -2253,7 +2256,9 @@ function setReportView(v, btn) {
 
 function renderReports() {
   const box = document.getElementById('reportsContainer');
-  if (reportView === 'dealers') renderDealerReport(box);
+  if (reportView === 'dash') renderDashboard(box);
+  else if (reportView === 'daily') renderDailyReport(box);
+  else if (reportView === 'dealers') renderDealerReport(box);
   else if (reportView === 'monthly') renderMonthlyReport(box);
   else if (reportView === 'grades') renderGradeAnalysis(box);
   else if (reportView === 'recon') renderErpRecon(box);
@@ -2661,6 +2666,8 @@ function openDealerStatementModal(dealerName) {
     <div class="rep-actions" style="margin-bottom:10px;">
       <button class="btn btn-wa btn-sm" onclick="shareDealerStatementWhatsApp()">Share Statement (WA)</button>
       <button class="btn btn-primary btn-sm" onclick="shareDealerStatementPhoto()">Statement Photo (WA)</button>
+      <button class="btn btn-outline btn-sm" onclick="dealerStatementPdf(false)">Download PDF</button>
+      <button class="btn btn-wa btn-sm" onclick="dealerStatementPdf(true)">Share PDF (WA)</button>
     </div>
 
     ${missingCoreHtml}
@@ -2765,7 +2772,7 @@ function renderDealerReport(box) {
       <table class="rep-table">
         <thead><tr><th>Dealer</th><th class="num-r">Bags</th><th class="num-r">MT</th><th class="num-r">Value</th></tr></thead>
         <tbody>
-          ${(window._dealerStmtList = filtered, filtered.map((d, i) => `<tr style="cursor:pointer;" onclick="openDealerStatementByIdx(${i})"><td><b style="color:#065f46;text-decoration:underline dotted;">${esc(d.name)}</b><div class="muted-sm">${d.invs} inv &bull; Tap for lift statement</div></td><td class="num-r"><b>${d.bags}</b></td><td class="num-r">${(d.kg/1000).toFixed(2)}</td><td class="num-r"><b>${fmtINR(d.amt)}</b></td></tr>`).join('')}
+          ${(window._dealerStmtList = filtered, filtered.map((d, i) => `<tr style="cursor:pointer;" onclick="openDealerStatementByIdx(${i})"><td><b style="color:#065f46;text-decoration:underline dotted;">${esc(d.name)}</b><div class="muted-sm">${d.invs} inv &bull; Tap for lift statement</div></td><td class="num-r"><b>${d.bags}</b></td><td class="num-r">${(d.kg/1000).toFixed(2)}</td><td class="num-r"><b>${fmtINR(d.amt)}</b></td></tr>`).join(''))}
           <tr style="background:#ecfdf5;font-weight:800;color:#064e3b;"><td>TOTAL (${filtered.length})</td><td class="num-r">${totBags}</td><td class="num-r">${totMT.toFixed(2)}</td><td class="num-r">${fmtINR(totAmt)}</td></tr>
         </tbody>
       </table>
@@ -2980,6 +2987,373 @@ function resetToSeed() {
 
 function openModal(html) { document.getElementById('modalContent').innerHTML = html; document.getElementById('modalBg').classList.add('open'); }
 function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+
+
+/* ==================== DASHBOARD / DAILY CLOSING / PDF SHARE (v8.6) ==================== */
+function isoToDMY(iso) { if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || ''; return iso.slice(8,10) + '-' + iso.slice(5,7) + '-' + iso.slice(0,4); }
+function todayISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function pdfMoney(n) { return 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN'); }
+function shortName(n, max) { n = String(n || ''); return n.length > max ? n.slice(0, max - 1) + '…' : n; }
+
+let dashSlowDays = 30;
+let dailyDate = todayISO();
+
+/* ---------- Generic PDF builder (jsPDF, A4) ---------- */
+function buildTablePdf(opts) {
+  const jsPDFCtor = window.jspdf && window.jspdf.jsPDF;
+  if (!jsPDFCtor) return null;
+  const doc = new jsPDFCtor({ orientation: opts.landscape ? 'l' : 'p', unit: 'mm', format: 'a4' });
+  const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight(), M = 10;
+  const usable = PW - M * 2;
+  let y = 0;
+
+  function header() {
+    doc.setFillColor(6, 78, 59); doc.rect(0, 0, PW, 24, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+    doc.text('FINOZEN NUTRIGATION LLP', M, 10);
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+    doc.text(opts.title, M, 16.5);
+    doc.setFontSize(9); doc.setTextColor(209, 250, 229);
+    doc.text(opts.subtitle || '', M, 21);
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text(state.godown || 'Anantapur Godown', PW - M, 10, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    doc.text('Printed: ' + formatDDMMYYYY(new Date()), PW - M, 16.5, { align: 'right' });
+    doc.setTextColor(0); y = 30;
+  }
+  function drawTable(cols, rows, footer, title) {
+    const tot = cols.reduce((a, c) => a + c.w, 0), k = usable / tot;
+    const widths = cols.map(c => c.w * k);
+    function row(vals, bold, fill, h) {
+      if (y + h > PH - 14) { doc.addPage(); header(); thead(); }
+      if (fill) { doc.setFillColor(...fill); doc.rect(M, y, usable, h, 'F'); }
+      doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(15, 23, 42);
+      let x = M;
+      vals.forEach((v, i) => {
+        const al = cols[i].align || 'left';
+        let t = String(v ?? '');
+        const maxW = widths[i] - 2.4;
+        while (doc.getTextWidth(t) > maxW && t.length > 3) t = t.slice(0, -2);
+        if (t !== String(v ?? '') ) t += '..';
+        const tx = al === 'right' ? x + widths[i] - 1.2 : al === 'center' ? x + widths[i] / 2 : x + 1.2;
+        doc.text(t, tx, y + h / 2 + 1.2, { align: al });
+        x += widths[i];
+      });
+      doc.setDrawColor(203, 213, 225); doc.line(M, y + h, M + usable, y + h);
+      y += h;
+    }
+    function thead() { row(cols.map(c => c.label), true, [180, 198, 231], 7); }
+    if (title) {
+      if (y + 20 > PH - 14) { doc.addPage(); header(); }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(6, 78, 59);
+      doc.text(title, M, y + 3); y += 6;
+    }
+    thead();
+    if (!rows.length) row(['No records'].concat(cols.slice(1).map(() => '')), false, null, 7);
+    rows.forEach((r, i) => row(r, false, i % 2 ? [248, 250, 252] : null, 6.4));
+    if (footer) row(footer, true, [220, 252, 231], 7.2);
+    y += 6;
+  }
+  header();
+  if (opts.kpis && opts.kpis.length) {
+    const bw = usable / opts.kpis.length;
+    opts.kpis.forEach((kp, i) => {
+      doc.setFillColor(236, 253, 245); doc.roundedRect(M + i * bw + 0.8, y, bw - 1.6, 14, 2, 2, 'F');
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+      doc.text(kp[0], M + i * bw + 3, y + 5);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(6, 78, 59);
+      doc.text(String(kp[1]), M + i * bw + 3, y + 11.2);
+    });
+    y += 19;
+  }
+  (opts.sections || []).forEach(sec => drawTable(sec.cols, sec.rows, sec.footer, sec.title));
+  const pages = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(100, 116, 139);
+    doc.text('FinoZen Stock Manager  |  Healthy Crops. Enriched Farmers.', M, PH - 6);
+    doc.text('Page ' + p + ' of ' + pages, PW - M, PH - 6, { align: 'right' });
+  }
+  return doc;
+}
+
+function printFallbackPdf(opts) {
+  const w = window.open('', '_blank');
+  if (!w) return showToast('Allow pop-ups to print');
+  const secs = (opts.sections || []).map(sec => `<h3>${esc(sec.title || '')}</h3><table><thead><tr>${sec.cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${sec.rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}${sec.footer ? `<tr class="f">${sec.footer.map(v => `<td>${esc(v)}</td>`).join('')}</tr>` : ''}</tbody></table>`).join('');
+  w.document.write(`<html><head><title>${esc(opts.title)}</title><style>body{font-family:Arial;font-size:12px;padding:14px}h2{margin:0;color:#064e3b}table{border-collapse:collapse;width:100%;margin-bottom:14px}th,td{border:1px solid #cbd5e1;padding:4px 6px}th{background:#b4c6e7}.f td{background:#dcfce7;font-weight:bold}</style></head><body><h2>FINOZEN NUTRIGATION LLP</h2><div>${esc(opts.title)} — ${esc(opts.subtitle || '')}</div><br>${secs}<script>window.onload=function(){window.print()}<\/script></body></html>`);
+  w.document.close();
+}
+
+function savePdfDoc(doc, name) { doc.save(name); showToast('PDF downloaded!'); }
+
+async function sharePdfDoc(doc, name, title) {
+  const blob = doc.output('blob');
+  const file = new File([blob], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  doc.save(name);
+  showToast('PDF downloaded! Attach it in WhatsApp.');
+}
+
+function openWaText(lines) {
+  const text = lines.join('\n');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+
+/* ---------- Daily closing data ---------- */
+function computeDaily(dateISO) {
+  const n = state.products.length;
+  const rows = state.products.map((p, i) => ({ pid: i, name: p.name, pkg: p.pkg, open: Number(p.opening) || 0, inw: 0, ret: 0, out: 0 }));
+  const outInvs = [];
+  (state.entries || []).forEach(e => {
+    const d = (e.date && /^\d{4}-\d{2}-\d{2}/.test(e.date)) ? e.date.slice(0, 10) : '';
+    const before = !d || d < dateISO, same = d === dateISO;
+    if (!before && !same) return;
+    if (same && e.type === 'outward') outInvs.push(e);
+    for (const [pidStr, q] of Object.entries(e.items || {})) {
+      const r = rows[Number(pidStr)]; if (!r) continue;
+      const qty = Number(q) || 0;
+      if (before) { r.open += (e.type === 'outward') ? -qty : qty; }
+      else if (e.type === 'outward') r.out += qty;
+      else if (e.type === 'return') r.ret += qty;
+      else r.inw += qty;
+    }
+  });
+  rows.forEach(r => { r.close = r.open + r.inw + r.ret - r.out; });
+  const active = rows.filter(r => r.open || r.inw || r.ret || r.out || r.close);
+  const tot = active.reduce((a, r) => ({ open: a.open + r.open, inw: a.inw + r.inw, ret: a.ret + r.ret, out: a.out + r.out, close: a.close + r.close }), { open: 0, inw: 0, ret: 0, out: 0, close: 0 });
+  const closeKg = active.reduce((a, r) => a + Math.max(0, r.close) * getUnitKg(r.pkg), 0);
+  return { rows: active, tot, outInvs, closeMT: closeKg / 1000, salesAmt: outInvs.reduce((a, e) => a + (Number(e.amt) || 0), 0) };
+}
+
+function dailyPdfOpts(dateISO) {
+  const d = computeDaily(dateISO);
+  const moved = d.rows.filter(r => r.inw || r.ret || r.out);
+  const cols = [
+    { label: '#', w: 8, align: 'center' }, { label: 'Product', w: 80 }, { label: 'Pkg', w: 22 },
+    { label: 'Opening', w: 17, align: 'right' }, { label: 'Inward', w: 15, align: 'right' }, { label: 'Return', w: 15, align: 'right' },
+    { label: 'Outward', w: 17, align: 'right' }, { label: 'Closing', w: 17, align: 'right' }
+  ];
+  const rowsFor = list => list.map((r, i) => [i + 1, r.name, r.pkg, r.open, r.inw || '', r.ret || '', r.out || '', r.close]);
+  const sections = [{ title: 'Product-wise Stock Movement', cols, rows: rowsFor(d.rows), footer: ['', 'TOTAL (Bags/Boxes)', '', d.tot.open, d.tot.inw, d.tot.ret, d.tot.out, d.tot.close] }];
+  if (d.outInvs.length) {
+    sections.push({
+      title: 'Dispatches on ' + isoToDMY(dateISO),
+      cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Invoice', w: 30 }, { label: 'Dealer / Party', w: 90 }, { label: 'Bags', w: 18, align: 'right' }, { label: 'Amount', w: 34, align: 'right' }],
+      rows: d.outInvs.map((e, i) => [i + 1, e.invNo || '', e.party || '', Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0), pdfMoney(e.amt)]),
+      footer: ['', '', 'TOTAL', d.tot.out, pdfMoney(d.salesAmt)]
+    });
+  }
+  return {
+    title: 'DAILY CLOSING REPORT', subtitle: 'Date: ' + isoToDMY(dateISO) + '  |  FY ' + (state.fy || '2026-27'),
+    kpis: [['Opening', d.tot.open], ['Inward + Return', d.tot.inw + d.tot.ret], ['Outward', d.tot.out], ['Closing', d.tot.close], ['Closing MT', d.closeMT.toFixed(2)]],
+    sections, _d: d
+  };
+}
+
+function dailyDownloadPdf() {
+  const o = dailyPdfOpts(dailyDate); const doc = buildTablePdf(o);
+  if (!doc) return printFallbackPdf(o);
+  savePdfDoc(doc, `FinoZen_Daily_Closing_${dailyDate}.pdf`);
+}
+function dailyPrint() {
+  const o = dailyPdfOpts(dailyDate); const doc = buildTablePdf(o);
+  if (!doc) return printFallbackPdf(o);
+  doc.autoPrint(); window.open(doc.output('bloburl'), '_blank');
+}
+function dailySharePdf() {
+  const o = dailyPdfOpts(dailyDate); const doc = buildTablePdf(o);
+  if (!doc) return printFallbackPdf(o);
+  sharePdfDoc(doc, `FinoZen_Daily_Closing_${dailyDate}.pdf`, 'Daily Closing ' + isoToDMY(dailyDate));
+}
+function dailyShareText() {
+  const d = computeDaily(dailyDate);
+  const L = ['*FINOZEN NUTRIGATION LLP*', `*${state.godown} — Daily Closing ${isoToDMY(dailyDate)}*`, '',
+    `Opening: *${d.tot.open}* | Inward: *${d.tot.inw}* | Return: *${d.tot.ret}* | Outward: *${d.tot.out}*`,
+    `Closing Stock: *${d.tot.close} Bags (${d.closeMT.toFixed(2)} MT)*`];
+  if (d.outInvs.length) { L.push('', `*Dispatches (${d.outInvs.length} inv, ${fmtINR(d.salesAmt)}):*`); d.outInvs.forEach((e, i) => L.push(`${i + 1}. ${e.party || 'Unknown'} — ${e.invNo || ''} — ${Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0)} bags`)); }
+  const mv = d.rows.filter(r => r.inw || r.ret || r.out);
+  if (mv.length) { L.push('', '*Movement:*'); mv.forEach(r => L.push(`• ${r.name}: ${r.open} ${r.inw ? '+' + r.inw : ''}${r.ret ? ' +R' + r.ret : ''}${r.out ? ' -' + r.out : ''} = *${r.close}*`)); }
+  const cl = d.rows.filter(r => r.close > 0);
+  L.push('', '*Closing Stock:*'); cl.forEach((r, i) => L.push(`${i + 1}. ${r.name}: *${r.close}*`));
+  openWaText(L);
+}
+function setDailyDate(v) { if (v) { dailyDate = v; renderDailyReport(document.getElementById('reportsContainer')); } }
+function shiftDailyDate(delta) { const d = new Date(dailyDate + 'T00:00:00'); d.setDate(d.getDate() + delta); dailyDate = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); renderDailyReport(document.getElementById('reportsContainer')); }
+
+function renderDailyReport(box) {
+  const d = computeDaily(dailyDate);
+  box.innerHTML = `
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Daily Closing Report</span><span class="muted-sm">${isoToDMY(dailyDate)}</span></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">
+        <button class="btn btn-outline btn-sm" onclick="shiftDailyDate(-1)">&#9664;</button>
+        <input type="date" value="${dailyDate}" onchange="setDailyDate(this.value)" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;" />
+        <button class="btn btn-outline btn-sm" onclick="shiftDailyDate(1)">&#9654;</button>
+        <button class="btn btn-outline btn-sm" onclick="setDailyDate(todayISO())">Today</button>
+      </div>
+      <div class="rep-actions" style="margin-bottom:10px;">
+        <button class="btn btn-primary btn-sm" onclick="dailyDownloadPdf()">Download PDF</button>
+        <button class="btn btn-outline btn-sm" onclick="dailyPrint()">Print</button>
+        <button class="btn btn-wa btn-sm" onclick="dailySharePdf()">Share PDF (WA)</button>
+        <button class="btn btn-wa btn-sm" onclick="dailyShareText()">Share Text (WA)</button>
+      </div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);">
+        <div class="kpi"><label>Opening</label><div class="val" style="font-size:18px;">${d.tot.open}</div></div>
+        <div class="kpi"><label>Inward+Ret</label><div class="val" style="font-size:18px;">${d.tot.inw + d.tot.ret}</div></div>
+        <div class="kpi"><label>Outward</label><div class="val" style="font-size:18px;">${d.tot.out}</div><div class="sub">${d.outInvs.length} inv &bull; ${fmtINR(d.salesAmt)}</div></div>
+      </div>
+      <div class="kpi" style="margin-bottom:10px;"><label>Closing Stock</label><div class="val">${d.tot.close} bags</div><div class="sub">${d.closeMT.toFixed(2)} MT</div></div>
+      <div style="overflow-x:auto;">
+      <table class="rep-table">
+        <thead><tr><th>Product</th><th class="num-r">Open</th><th class="num-r">In</th><th class="num-r">Ret</th><th class="num-r">Out</th><th class="num-r">Close</th></tr></thead>
+        <tbody>${d.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="num-r">${r.open}</td><td class="num-r">${r.inw || ''}</td><td class="num-r">${r.ret || ''}</td><td class="num-r">${r.out ? '<b style="color:#dc2626">' + r.out + '</b>' : ''}</td><td class="num-r"><b>${r.close}</b></td></tr>`).join('') || '<tr><td colspan="6" class="muted-sm">No stock data</td></tr>'}
+        <tr style="background:#dcfce7;font-weight:800;"><td>TOTAL</td><td class="num-r">${d.tot.open}</td><td class="num-r">${d.tot.inw}</td><td class="num-r">${d.tot.ret}</td><td class="num-r">${d.tot.out}</td><td class="num-r">${d.tot.close}</td></tr>
+        </tbody>
+      </table></div>
+    </div>`;
+}
+
+/* ---------- Dashboard ---------- */
+function svgBars(items, opt) {
+  const W = 340, H = 190, pl = 8, pr = 8, pt = 22, pb = 34;
+  const max = Math.max(1, ...items.map(i => i.v));
+  const bw = (W - pl - pr) / Math.max(items.length, 1);
+  let g = '';
+  items.forEach((it, i) => {
+    const h = (H - pt - pb) * it.v / max, x = pl + i * bw + bw * 0.15, w = bw * 0.7, y = H - pb - h;
+    g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${opt.color || '#059669'}"/>`;
+    g += `<text x="${x + w / 2}" y="${y - 4}" font-size="9" text-anchor="middle" fill="#0f172a" font-weight="700">${it.label2}</text>`;
+    g += `<text x="${x + w / 2}" y="${H - pb + 13}" font-size="9" text-anchor="middle" fill="#64748b">${esc(it.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">${g}<line x1="${pl}" y1="${H - pb}" x2="${W - pr}" y2="${H - pb}" stroke="#cbd5e1"/></svg>`;
+}
+function svgHBars(items, color) {
+  const rowH = 24, W = 340, lw = 150, H = items.length * rowH + 6;
+  const max = Math.max(1, ...items.map(i => i.v));
+  let g = '';
+  items.forEach((it, i) => {
+    const y = i * rowH + 3, w = (W - lw - 40) * it.v / max;
+    g += `<text x="0" y="${y + 14}" font-size="10" fill="#0f172a">${esc(shortName(it.label, 26))}</text>`;
+    g += `<rect x="${lw}" y="${y + 3}" width="${Math.max(w, 1)}" height="14" rx="3" fill="${color || '#0284c7'}"/>`;
+    g += `<text x="${lw + w + 4}" y="${y + 14}" font-size="10" font-weight="700" fill="#0f172a">${it.v}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">${g}</svg>`;
+}
+
+function getDashData() {
+  const { stats } = computeStats();
+  const months = {};
+  const lastOut = {};
+  (state.entries || []).forEach(e => {
+    if (e.type !== 'outward') return;
+    const ym = (e.date && /^\d{4}-\d{2}/.test(e.date)) ? e.date.slice(0, 7) : 'Undated';
+    if (!months[ym]) months[ym] = { ym, amt: 0, bags: 0 };
+    months[ym].amt += Number(e.amt) || 0;
+    months[ym].bags += Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
+    if (e.date) for (const pid of Object.keys(e.items || {})) { if (!lastOut[pid] || e.date > lastOut[pid]) lastOut[pid] = e.date; }
+  });
+  const monthList = Object.values(months).filter(m => m.ym !== 'Undated').sort((a, b) => a.ym.localeCompare(b.ym));
+  const top = stats.filter(p => p.outward > 0).sort((a, b) => b.outward - a.outward).slice(0, 10);
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const slow = stats.filter(p => p.stock > 0).map(p => {
+    const ld = lastOut[p.id] || lastOut[String(p.id)] || '';
+    const days = ld ? Math.floor((now - new Date(ld + 'T00:00:00')) / 86400000) : null;
+    return { ...p, lastDate: ld, days };
+  }).filter(p => p.days === null || p.days >= dashSlowDays).sort((a, b) => (b.days === null ? 99999 : b.days) - (a.days === null ? 99999 : a.days));
+  const rates = state.rates || {};
+  const valueRows = stats.filter(p => p.stock > 0).map(p => ({ ...p, rate: Number(rates[p.id]) || 0, value: Math.max(0, p.stock) * (Number(rates[p.id]) || 0) }));
+  const totalValue = valueRows.reduce((a, r) => a + r.value, 0);
+  return { monthList, top, slow, valueRows, totalValue };
+}
+
+function setSlowDays(n) { dashSlowDays = n; renderDashboard(document.getElementById('reportsContainer')); }
+function setRate(pid, v) {
+  if (!state.rates) state.rates = {};
+  const n = parseFloat(v);
+  if (isFinite(n) && n > 0) state.rates[pid] = n; else delete state.rates[pid];
+  saveState();
+  const dd = getDashData();
+  const el = document.getElementById('dashTotalValue'); if (el) el.textContent = fmtINR(dd.totalValue);
+  const row = dd.valueRows.find(r => r.id === pid), cell = document.getElementById('val_' + pid);
+  if (cell && row) cell.textContent = fmtINR(row.value);
+}
+
+function dashShareText() {
+  const dd = getDashData(); const { totalBags, totalMT } = computeStats();
+  const L = ['*FINOZEN NUTRIGATION LLP*', `*${state.godown} — Dashboard ${formatDDMMYYYY(new Date())}*`, '', `Stock: *${totalBags} bags (${totalMT.toFixed(2)} MT)*`];
+  if (dd.totalValue) L.push(`Stock Value: *${fmtINR(dd.totalValue)}*`);
+  L.push('', '*Monthly Sales:*'); dd.monthList.forEach(m => L.push(`• ${fmtMonthLabel(m.ym)}: ${fmtINR(m.amt)} (${m.bags} bags)`));
+  L.push('', '*Top SKUs (bags sold):*'); dd.top.forEach((p, i) => L.push(`${i + 1}. ${p.name}: *${p.outward}*`));
+  L.push('', `*Slow-moving (${dashSlowDays}+ days):*`); dd.slow.slice(0, 10).forEach(p => L.push(`• ${p.name}: ${p.stock} bags ${p.days === null ? '(no sale)' : '(' + p.days + ' d)'}`));
+  openWaText(L);
+}
+function dashPdfOpts() {
+  const dd = getDashData(); const { totalBags, totalMT } = computeStats();
+  return {
+    title: 'SALES & STOCK DASHBOARD', subtitle: 'As on ' + formatDDMMYYYY(new Date()) + '  |  FY ' + (state.fy || '2026-27'),
+    kpis: [['Stock (bags)', totalBags], ['Stock MT', totalMT.toFixed(2)], ['Stock Value', dd.totalValue ? pdfMoney(dd.totalValue) : 'Rates not set']],
+    sections: [
+      { title: 'Monthly Sales', cols: [{ label: 'Month', w: 30 }, { label: 'Bags', w: 25, align: 'right' }, { label: 'Sales', w: 40, align: 'right' }], rows: dd.monthList.map(m => [fmtMonthLabel(m.ym), m.bags, pdfMoney(m.amt)]), footer: ['TOTAL', dd.monthList.reduce((a, m) => a + m.bags, 0), pdfMoney(dd.monthList.reduce((a, m) => a + m.amt, 0))] },
+      { title: 'Top 10 SKUs (Bags Sold)', cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product', w: 100 }, { label: 'Sold', w: 20, align: 'right' }, { label: 'Stock', w: 20, align: 'right' }], rows: dd.top.map((p, i) => [i + 1, p.name, p.outward, p.stock]) },
+      { title: `Slow-Moving Stock (no sale in ${dashSlowDays}+ days)`, cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product', w: 90 }, { label: 'Stock', w: 18, align: 'right' }, { label: 'Last Sale', w: 28, align: 'center' }, { label: 'Days', w: 16, align: 'right' }], rows: dd.slow.map((p, i) => [i + 1, p.name, p.stock, p.lastDate ? isoToDMY(p.lastDate) : 'Never', p.days === null ? '-' : p.days]) },
+      { title: 'Stock Value', cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product', w: 84 }, { label: 'Stock', w: 16, align: 'right' }, { label: 'Rate/Bag', w: 24, align: 'right' }, { label: 'Value', w: 32, align: 'right' }], rows: dd.valueRows.map((r, i) => [i + 1, r.name, r.stock, r.rate ? pdfMoney(r.rate) : '-', r.rate ? pdfMoney(r.value) : '-']), footer: ['', 'TOTAL', '', '', pdfMoney(dd.totalValue)] }
+    ]
+  };
+}
+function dashDownloadPdf() { const o = dashPdfOpts(); const doc = buildTablePdf(o); if (!doc) return printFallbackPdf(o); savePdfDoc(doc, `FinoZen_Dashboard_${todayISO()}.pdf`); }
+function dashSharePdf() { const o = dashPdfOpts(); const doc = buildTablePdf(o); if (!doc) return printFallbackPdf(o); sharePdfDoc(doc, `FinoZen_Dashboard_${todayISO()}.pdf`, 'FinoZen Dashboard'); }
+
+function renderDashboard(box) {
+  const dd = getDashData(); const { totalBags, totalMT } = computeStats();
+  const mItems = dd.monthList.map(m => ({ label: fmtMonthLabel(m.ym), v: m.amt, label2: m.amt >= 100000 ? (m.amt / 100000).toFixed(1) + 'L' : Math.round(m.amt / 1000) + 'k' }));
+  box.innerHTML = `
+    <div class="rep-actions" style="margin-bottom:10px;">
+      <button class="btn btn-primary btn-sm" onclick="dashDownloadPdf()">Download PDF</button>
+      <button class="btn btn-wa btn-sm" onclick="dashSharePdf()">Share PDF (WA)</button>
+      <button class="btn btn-wa btn-sm" onclick="dashShareText()">Share Text (WA)</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi"><label>Stock Now</label><div class="val">${totalBags.toLocaleString('en-IN')}</div><div class="sub">${totalMT.toFixed(2)} MT</div></div>
+      <div class="kpi"><label>Stock Value</label><div class="val" id="dashTotalValue" style="font-size:19px;">${fmtINR(dd.totalValue)}</div><div class="sub">${dd.totalValue ? 'at entered rates' : 'enter rates below'}</div></div>
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Monthly Sales (₹)</span><span class="muted-sm">${dd.monthList.length} months</span></div>
+      ${mItems.length ? svgBars(mItems, { color: '#059669' }) : '<div class="muted-sm">No dated sales yet</div>'}
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Top 10 SKUs (bags sold)</span></div>
+      ${dd.top.length ? svgHBars(dd.top.map(p => ({ label: p.name, v: p.outward })), '#0284c7') : '<div class="muted-sm">No sales yet</div>'}
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Slow-Moving Stock</span><span class="muted-sm">${dd.slow.length} SKUs</span></div>
+      <div class="chips">${[30, 60, 90].map(n => `<button class="chip ${dashSlowDays === n ? 'active' : ''}" onclick="setSlowDays(${n})">${n}+ days</button>`).join('')}</div>
+      <table class="rep-table"><thead><tr><th>Product</th><th class="num-r">Stock</th><th class="num-r">Last sale</th><th class="num-r">Days</th></tr></thead>
+      <tbody>${dd.slow.map(p => `<tr><td>${esc(p.name)}</td><td class="num-r"><b>${p.stock}</b></td><td class="num-r">${p.lastDate ? isoToDMY(p.lastDate) : 'Never'}</td><td class="num-r" style="color:${p.days === null || p.days > 90 ? '#dc2626' : '#d97706'};font-weight:700;">${p.days === null ? '—' : p.days}</td></tr>`).join('') || '<tr><td colspan="4" class="muted-sm">No slow-moving stock 🎉</td></tr>'}</tbody></table>
+    </div>
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Stock Value</span><span class="muted-sm">Enter rate per bag</span></div>
+      <table class="rep-table"><thead><tr><th>Product</th><th class="num-r">Stock</th><th class="num-r">₹/Bag</th><th class="num-r">Value</th></tr></thead>
+      <tbody>${dd.valueRows.map(r => `<tr><td>${esc(r.name)}</td><td class="num-r">${r.stock}</td><td class="num-r"><input type="number" inputmode="decimal" value="${r.rate || ''}" placeholder="0" onchange="setRate(${r.id}, this.value)" style="width:74px;padding:4px;border:1px solid var(--border);border-radius:6px;text-align:right;" /></td><td class="num-r" id="val_${r.id}">${fmtINR(r.value)}</td></tr>`).join('')}</tbody></table>
+    </div>`;
+}
+
+
+function dealerStatementPdf(share) {
+  const st = getDealerStatementData(window._curDealerStmtName || '');
+  const o = {
+    title: 'PARTY LIFT STATEMENT', subtitle: st.dealerName + '  |  FY ' + (state.fy || '2026-27'),
+    kpis: [['Invoices', st.totalInvs], ['Total Bags', st.totalBags], ['Total MT', st.totalMT.toFixed(2)], ['Billing', pdfMoney(st.totalAmt)]],
+    sections: [{ title: 'Grade-Wise Lift', cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product / Grade', w: 95 }, { label: 'Inv', w: 14, align: 'center' }, { label: 'Last Date', w: 24, align: 'center' }, { label: 'Bags', w: 16, align: 'right' }, { label: 'MT', w: 16, align: 'right' }],
+      rows: st.liftedGrades.map((g, i) => [i + 1, g.name, g.invCount, g.lastDate ? isoToDMY(g.lastDate) : '', g.bags, (g.kg / 1000).toFixed(2)]),
+      footer: ['', 'TOTAL', st.totalInvs, '', st.totalBags, st.totalMT.toFixed(2)] }]
+  };
+  const doc = buildTablePdf(o); if (!doc) return printFallbackPdf(o);
+  const nm = 'Statement_' + String(st.dealerName).replace(/[^A-Za-z0-9]+/g, '_') + '.pdf';
+  if (share) sharePdfDoc(doc, nm, 'Party Statement'); else savePdfDoc(doc, nm);
+}
 
 // Init: render immediately and auto-pull latest cloud data if online
 renderStock();
