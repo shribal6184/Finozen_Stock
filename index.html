@@ -399,7 +399,8 @@ if (location.protocol.startsWith('http')) {
         </div>
         <div class="field">
           <label id="mInvLabel">Invoice No</label>
-          <input type="text" id="mInvNo" placeholder="e.g. 317" oninput="checkManualInvGap()" />
+          <input type="text" id="mInvNo" placeholder="e.g. 317" oninput="checkManualInvGap();
+  checkManualDuplicateAlert();checkManualDuplicateAlert()" />
         </div>
         <div class="field full">
           <label id="mPartyLabel">Dealer / Party Name</label>
@@ -416,6 +417,7 @@ if (location.protocol.startsWith('http')) {
         </div>
       </div>
 
+      <div id="mDupAlert"></div>
       <div id="mInvGapAlert"></div>
 
       <div class="field" style="margin-bottom:8px;">
@@ -560,6 +562,36 @@ if (location.protocol.startsWith('http')) {
   if (!s) return '';
   const num = parseOutwardInvNum(s);
   return num !== null ? 'num:' + num : 'str:' + s.replace(/^#+/, '');
+}
+
+
+function playDuplicateAlertSound() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!window._dupAudioCtx) window._dupAudioCtx = new AudioCtx();
+    const ctx = window._dupAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    // Double-beep warning tone (880Hz -> 620Hz) so duplicate entries stand out unmistakably
+    const notes = [
+      { f: 880, start: 0, dur: 0.14 },
+      { f: 620, start: 0.17, dur: 0.22 }
+    ];
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.f, now + n.start);
+      gain.gain.setValueAtTime(0.001, now + n.start);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + n.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur + 0.02);
+    });
+  } catch (e) {}
 }
 
 function findDuplicateEntry(invNo, type) {
@@ -1300,6 +1332,9 @@ async function handlePdfUpload(files) {
 }
 
 function renderPdfQueue() {
+  if (Array.isArray(parsedQueue) && parsedQueue.some(d => d && d.isDuplicate)) {
+    playDuplicateAlertSound();
+  }
   const box = document.getElementById('pdfReviewContainer');
   if (!parsedQueue.length) { box.innerHTML = ''; return; }
   const prodOptions = `<option value="-1">-- Select Matching Product --</option>` +
@@ -1545,6 +1580,7 @@ function setManualType(t, btn) {
   document.getElementById('mParty').value = t === 'inward' ? 'From Pune' : '';
   document.getElementById('mInvLabel').textContent = t === 'return' ? 'Return Ref (SR/...)' : 'Invoice / Challan No';
   checkManualInvGap();
+  checkManualDuplicateAlert();
 }
 
 function renderManualProducts() {
@@ -1596,6 +1632,7 @@ function saveManualEntry() {
 
   const dupMan = invNo ? findDuplicateEntry(invNo, manualType) : null;
   if (dupMan) {
+    playDuplicateAlertSound();
     const info = `${dupMan.party || 'Entry'} on ${fmtDateShort(dupMan.date) || '—'} (${fmtINR(dupMan.amt)})`;
     if (manualType === 'outward') {
       alert(`Duplicate Invoice Blocked: Outward Invoice #${invNo} already exists (${info}).\n\nUse a new invoice number or edit/delete the existing entry in Ledger.`);
@@ -1687,6 +1724,34 @@ function formatGapText(gaps, targetNum) {
   const more = gaps.length > 6 ? ` +${gaps.length - 6} more` : '';
   return `⚠ Sequence Gap Detected: Outward Invoice ${shown}${more} ${gaps.length === 1 ? 'is' : 'are'} missing before #${targetNum}.`;
 }
+
+function checkManualDuplicateAlert() {
+  const box = document.getElementById('mDupAlert');
+  if (!box) return;
+  const invVal = (document.getElementById('mInvNo')?.value || '').trim();
+  const typeVal = (typeof manualType !== 'undefined') ? manualType : 'outward';
+  if (!invVal) {
+    box.innerHTML = '';
+    window._lastDupAlertKey = '';
+    return;
+  }
+  const dup = (typeof findDuplicateEntry === 'function')
+    ? findDuplicateEntry(invVal, typeVal)
+    : (state.entries || []).find(e => e.type === typeVal && String(e.invNo || '').trim().toLowerCase() === invVal.toLowerCase());
+  if (dup) {
+    const key = typeVal + ':' + invVal.toLowerCase();
+    const info = `${dup.party || 'Entry'} on ${fmtDateShort(dup.date) || '—'} (${fmtINR(dup.amt)})`;
+    box.innerHTML = `<div class="alert alert-danger" style="margin-top:0;">⚠ Duplicate Invoice: #${esc(invVal)} already exists (${esc(info)})!</div>`;
+    if (window._lastDupAlertKey !== key) {
+      window._lastDupAlertKey = key;
+      playDuplicateAlertSound();
+    }
+  } else {
+    box.innerHTML = '';
+    window._lastDupAlertKey = '';
+  }
+}
+
 function checkManualInvGap() {
   const box = document.getElementById('mInvGapAlert');
   if (!box) return;
@@ -1759,6 +1824,7 @@ function enterMissingInv(num) {
   if (outBtn) setManualType('outward', outBtn);
   document.getElementById('mInvNo').value = String(num);
   checkManualInvGap();
+  checkManualDuplicateAlert();
   document.getElementById('mParty').focus();
 }
 
