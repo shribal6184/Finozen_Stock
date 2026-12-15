@@ -349,11 +349,12 @@ if (location.protocol.startsWith('http')) {
 
     <div class="search-row">
       <input type="text" id="stockSearch" placeholder="Search grade, NPK, item code..." oninput="renderStock()" />
+      <button class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="openAddNewSkuModal()">+ New Item</button>
     </div>
 
     <div class="chips" id="stockFilters">
       <button class="chip active" data-f="instock" onclick="setStockFilter('instock', this)">In Stock Only</button>
-      <button class="chip" data-f="all" onclick="setStockFilter('all', this)">All 46 SKUs</button>
+      <button class="chip" data-f="all" id="chipAllSkus" onclick="setStockFilter('all', this)">All 46 SKUs</button>
       <button class="chip" data-f="low" onclick="setStockFilter('low', this)">Low Stock</button>
       <button class="chip" data-f="zero" onclick="setStockFilter('zero', this)">Zero Stock</button>
       <button class="chip" data-f="remarks" onclick="setStockFilter('remarks', this)">Damage / Notes</button>
@@ -419,7 +420,7 @@ if (location.protocol.startsWith('http')) {
 
       <div class="field" style="margin-bottom:8px;">
         <label>Add Products to Entry</label>
-        <input type="text" id="mProdSearch" placeholder="Filter products to add..." oninput="renderManualProducts()" />
+        <div style="display:flex;gap:6px;"><input type="text" id="mProdSearch" placeholder="Filter products to add..." oninput="renderManualProducts()" /><button class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="openAddNewSkuModal(document.getElementById('mProdSearch').value)">+ New Item</button></div>
       </div>
 
       <div id="mSelectedSummary" style="margin-bottom:10px;"></div>
@@ -589,6 +590,8 @@ function loadState() {
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.entries)) {
         parsed.codeMap = Object.assign({}, SEED_DATA.codeMap, parsed.codeMap || {});
         parsed.cancelledInvs = parsed.cancelledInvs || [];
+        state = parsed;
+        ensureV8ProductMasterSynced();
         return parsed;
       }
     }
@@ -804,6 +807,7 @@ function renderStock() {
   const { stats, totalBags, totalMT, activeSkus, totalSalesAmt, outwardCount } = computeStats();
   document.getElementById('kpiBags').textContent = totalBags.toLocaleString('en-IN');
   document.getElementById('kpiSkus').textContent = `${totalMT.toFixed(2)} MT • ${activeSkus}/${stats.length} SKUs`;
+  const allChip = document.getElementById('chipAllSkus'); if (allChip) allChip.textContent = `All ${stats.length} SKUs`;
   document.getElementById('kpiSales').textContent = fmtINR(totalSalesAmt);
   document.getElementById('kpiInvCount').textContent = `${outwardCount} outward invoices`;
 
@@ -1335,6 +1339,7 @@ function renderPdfQueue() {
             <select style="flex:1;" onchange="onPdfItemMap(${idx},${iIdx},this.value)">
               ${prodOptions.replace(`value="${it.pid}"`, `value="${it.pid}" selected`)}
             </select>
+            ${it.pid < 0 ? `<button class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="addPdfUnmappedAsNewSku(${idx},${iIdx})">+ Add SKU</button>` : ''}
             <input type="number" value="${it.qty}" style="width:74px;font-weight:700;text-align:center;" onchange="parsedQueue[${idx}].items[${iIdx}].qty=parseFloat(this.value)||0" />
           </div>
         </div>
@@ -1349,6 +1354,131 @@ function onPdfItemMap(docIdx, itemIdx, val) {
   renderPdfQueue();
 }
 
+
+function ensureV8ProductMasterSynced() {
+  if (!Array.isArray(state.masterProducts) || !state.masterProducts.length) {
+    state.masterProducts = JSON.parse(JSON.stringify(SEED_DATA.products));
+  }
+  for (const mp of state.masterProducts) {
+    if (!state.products.some(p => Number(p.id) === Number(mp.id))) {
+      state.products.push({ id: Number(mp.id), name: mp.name, pkg: mp.pkg || '25 Kgs', opening: 0, remark: '' });
+    }
+  }
+  state.products.sort((a, b) => Number(a.id) - Number(b.id));
+}
+
+
+function openAddNewSkuModal(prefillName = '', prefillCode = '', onCreatedCb = null) {
+  ensureV8ProductMasterSynced();
+  window._onNewSkuCreated = onCreatedCb;
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0;font-size:16px;">+ Add New Item to Stock Master</h3>
+        <div class="muted-sm">Adds SKU to ${esc(state.godown || 'Anantapur Godown')} &amp; saves code mapping</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button>
+    </div>
+    <div class="form-grid">
+      <div class="field full">
+        <label>Product / Item Name *</label>
+        <input type="text" id="newSkuName" value="${esc(prefillName)}" placeholder="e.g. WEEDMAT 100MM 100MTR,100GSM" />
+      </div>
+      <div class="field">
+        <label>Item Code (Optional)</label>
+        <input type="text" id="newSkuCode" value="${esc(prefillCode)}" placeholder="e.g. WM1000M100G100MT" />
+      </div>
+      <div class="field">
+        <label>Pack / UOM</label>
+        <input type="text" id="newSkuPkg" value="25 Kgs" placeholder="25 Kgs / BOX / ROLL / LTR" />
+      </div>
+      <div class="field full">
+        <label>Opening Stock (Optional)</label>
+        <input type="number" id="newSkuOb" value="0" min="0" step="1" />
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="submitNewSkuModal()">Save New Item to Stock</button>
+  `);
+  setTimeout(() => document.getElementById('newSkuName')?.focus(), 50);
+}
+
+function submitNewSkuModal() {
+  ensureV8ProductMasterSynced();
+  const name = (document.getElementById('newSkuName')?.value || '').trim();
+  const code = (document.getElementById('newSkuCode')?.value || '').trim();
+  const pkg = (document.getElementById('newSkuPkg')?.value || '').trim() || '25 Kgs';
+  const ob = parseFloat(document.getElementById('newSkuOb')?.value) || 0;
+  if (!name) return showToast('Enter product name');
+  const fullLabel = (code && !name.toUpperCase().startsWith(code.toUpperCase())) ? `${code}-${name}` : name;
+  const norm = normalizeText(fullLabel);
+  let existing = state.masterProducts.find(p => normalizeText(p.name) === norm);
+  let pid;
+  if (existing) {
+    pid = Number(existing.id);
+    if (code && code.length >= 4) state.codeMap[normalizeText(code)] = pid;
+    ensureV8ProductMasterSynced();
+    const targetP = state.products.find(p => Number(p.id) === pid);
+    if (targetP && ob > 0) targetP.opening = (Number(targetP.opening) || 0) + ob;
+  } else {
+    pid = state.masterProducts.reduce((mx, p) => Math.max(mx, Number(p.id) || 0), -1) + 1;
+    state.masterProducts.push({ id: pid, name: fullLabel, pkg, opening: 0, remark: '' });
+    if (code && code.length >= 4) state.codeMap[normalizeText(code)] = pid;
+    ensureV8ProductMasterSynced();
+    const targetP = state.products.find(p => Number(p.id) === pid);
+    if (targetP && ob > 0) targetP.opening = ob;
+  }
+  saveState();
+  closeModal();
+  if (document.getElementById('tab-stock')?.classList.contains('active')) renderStock();
+  if (document.getElementById('tab-entry')?.classList.contains('active')) renderManualProducts();
+  showToast(`Added "${fullLabel}" to stock!`);
+  if (typeof window._onNewSkuCreated === 'function') {
+    const cb = window._onNewSkuCreated;
+    window._onNewSkuCreated = null;
+    cb(pid);
+  }
+}
+
+function addPdfUnmappedAsNewSku(docIdx, itemIdx) {
+  const it = parsedQueue[docIdx]?.items?.[itemIdx];
+  if (!it) return;
+  openAddNewSkuModal(it.desc || it.itemCode, it.itemCode || '', (newPid) => {
+    if (newPid >= 0) {
+      parsedQueue[docIdx].items[itemIdx].pid = newPid;
+      renderPdfQueue();
+    }
+  });
+}
+
+function createNewSkuFromInward(itemCode, desc, uom) {
+  ensureV8ProductMasterSynced();
+  const cleanCode = String(itemCode || '').trim();
+  const cleanDesc = String(desc || '').trim();
+  const fullName = (cleanCode && cleanDesc && !cleanDesc.toUpperCase().startsWith(cleanCode.toUpperCase()))
+    ? `${cleanCode}-${cleanDesc}`
+    : (cleanDesc || cleanCode || 'NEW INWARD ITEM');
+  const norm = normalizeText(fullName);
+  const existing = state.masterProducts.find(p => normalizeText(p.name) === norm);
+  if (existing) {
+    if (cleanCode && cleanCode.length >= 4) state.codeMap[normalizeText(cleanCode)] = existing.id;
+    ensureV8ProductMasterSynced();
+    return existing.id;
+  }
+  const nextId = state.masterProducts.reduce((mx, p) => Math.max(mx, Number(p.id) || 0), -1) + 1;
+  let pkg = '25 Kgs';
+  const uUp = String(uom || '').toUpperCase();
+  if (/BOX/.test(uUp)) pkg = 'BOX';
+  else if (/18\s*KG/.test(fullName.toUpperCase())) pkg = '18kg';
+  else if (/5\s*KG/.test(fullName.toUpperCase())) pkg = '(5x5)=25Kg';
+  const newProd = { id: nextId, name: fullName, pkg, opening: 0, remark: '' };
+  state.masterProducts.push(newProd);
+  if (cleanCode && cleanCode.length >= 4) {
+    state.codeMap[normalizeText(cleanCode)] = nextId;
+  }
+  ensureV8ProductMasterSynced();
+  return nextId;
+}
+
 function confirmPdfDoc(idx) {
   const doc = parsedQueue[idx];
   const dupExisting = doc.invNo ? findDuplicateEntry(doc.invNo, doc.type) : null;
@@ -1361,6 +1491,13 @@ function confirmPdfDoc(idx) {
     if (!confirm(`Duplicate Ref #${doc.invNo} already exists (${info}). Save anyway?`)) return;
   }
   if (!doc.items.length) return showToast('No items to save');
+  let autoCreatedCount = 0;
+  for (const it of doc.items) {
+    if (it.pid < 0 && doc.type === 'inward') {
+      it.pid = createNewSkuFromInward(it.itemCode, it.desc, it.uom);
+      autoCreatedCount++;
+    }
+  }
   if (doc.items.some(it => it.pid < 0)) return showToast('Please map all highlighted items first');
 
   const itemsMap = {};
@@ -1387,7 +1524,7 @@ function confirmPdfDoc(idx) {
   saveState();
   parsedQueue.splice(idx, 1);
   renderPdfQueue();
-  showToast(`Saved #${doc.invNo} & updated stock!`);
+  showToast(autoCreatedCount ? `Saved #${doc.invNo} & auto-created ${autoCreatedCount} new SKU(s)!` : `Saved #${doc.invNo} & updated stock!`);
 }
 
 /* ==================== MANUAL ENTRY ==================== */
