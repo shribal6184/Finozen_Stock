@@ -2482,6 +2482,262 @@ function getDealerData(monthFilter = 'all') {
   return { list: Object.values(map).sort((a, b) => b.amt - a.amt), months };
 }
 
+
+function getDealerStatementData(dealerName) {
+  const targetKey = String(dealerName || '').trim().toUpperCase();
+  const dealerEntries = (state.entries || []).filter(e =>
+    e.type === 'outward' && String(e.party || '').trim().toUpperCase() === targetKey
+  );
+  // Sort chronologically ascending to find last ordered date per grade
+  const sortedAsc = dealerEntries.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  // Core grades = top 10 highest-selling grades overall in this godown (or with active stock & sales)
+  const { stats } = computeStats();
+  const coreGrades = stats
+    .filter(p => p.outward > 0)
+    .slice()
+    .sort((a, b) => b.outward - a.outward)
+    .slice(0, 10);
+
+  const byPid = {};
+  let totalBags = 0, totalKg = 0, totalAmt = 0, lastOrderDate = '';
+
+  sortedAsc.forEach(e => {
+    const dt = e.date || '';
+    if (dt && (!lastOrderDate || dt > lastOrderDate)) lastOrderDate = dt;
+    totalAmt += Number(e.amt) || 0;
+    for (const [pidStr, qtyVal] of Object.entries(e.items || {})) {
+      const pid = Number(pidStr);
+      const qty = Number(qtyVal) || 0;
+      if (qty <= 0) continue;
+      const prod = state.products[pid] || { id: pid, name: 'SKU #' + pid, pkg: '25 Kgs' };
+      if (!byPid[pid]) {
+        byPid[pid] = {
+          pid,
+          name: prod.name,
+          pkg: prod.pkg || '25 Kgs',
+          bags: 0,
+          kg: 0,
+          invCount: 0,
+          lastDate: ''
+        };
+      }
+      byPid[pid].bags += qty;
+      byPid[pid].kg += qty * getUnitKg(prod.pkg);
+      byPid[pid].invCount += 1;
+      if (dt && (!byPid[pid].lastDate || dt > byPid[pid].lastDate)) {
+        byPid[pid].lastDate = dt;
+      }
+      totalBags += qty;
+      totalKg += qty * getUnitKg(prod.pkg);
+    }
+  });
+
+  const liftedGrades = Object.values(byPid).sort((a, b) => b.bags - a.bags);
+
+  // Determine core grades NOT ordered recently (either never ordered by this dealer, or > 45 days since last order)
+  const todayMs = Date.now();
+  const dayMs = 86400000;
+  const daysSince = (iso) => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 999;
+    return Math.max(0, Math.floor((todayMs - new Date(iso + 'T00:00:00').getTime()) / dayMs));
+  };
+
+  const missingCore = [];
+  coreGrades.forEach(cg => {
+    const lifted = byPid[cg.id];
+    const currentStock = stats[cg.id]?.stock || 0;
+    if (!lifted) {
+      missingCore.push({
+        pid: cg.id,
+        name: cg.name,
+        status: 'Never ordered in FY 26-27',
+        days: null,
+        stock: currentStock
+      });
+    } else {
+      const d = daysSince(lifted.lastDate);
+      if (d >= 45) {
+        missingCore.push({
+          pid: cg.id,
+          name: cg.name,
+          status: `Last ordered ${d}d ago (${fmtDateShort(lifted.lastDate)})`,
+          days: d,
+          stock: currentStock
+        });
+      }
+    }
+  });
+
+  return {
+    dealerName: dealerEntries[0]?.party?.trim() || dealerName,
+    entries: sortedAsc.slice().reverse(),
+    liftedGrades,
+    missingCore,
+    totalInvs: dealerEntries.length,
+    totalBags,
+    totalMT: totalKg / 1000,
+    totalAmt,
+    lastOrderDate
+  };
+}
+
+function openDealerStatementModal(dealerName) {
+  const st = getDealerStatementData(dealerName);
+  window._curDealerStmtName = st.dealerName;
+
+  const gradeRowsHtml = st.liftedGrades.length
+    ? st.liftedGrades.map(g => `
+        <tr>
+          <td>
+            <b>${esc(g.name)}</b>
+            <div class="muted-sm">${g.invCount} inv &bull; Last: ${esc(fmtDateShort(g.lastDate) || '—')}</div>
+          </td>
+          <td class="num-r"><b>${g.bags}</b></td>
+          <td class="num-r">${(g.kg / 1000).toFixed(2)}</td>
+        </tr>
+      `).join('')
+    : `<tr><td colspan="3" style="text-align:center;color:var(--muted);">No product lift recorded.</td></tr>`;
+
+  const missingCoreHtml = st.missingCore.length
+    ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+        <div style="font-weight:800;font-size:12.5px;color:#92400e;margin-bottom:6px;">
+          ⚠ Core Grades Not Ordered Recently (${st.missingCore.length})
+        </div>
+        ${st.missingCore.map(m => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px dashed #fcd34d;font-size:12px;">
+            <div style="flex:1;min-width:0;">
+              <b>${esc(m.name)}</b>
+              <div style="color:#b45309;font-size:11px;">${esc(m.status)}</div>
+            </div>
+            <span style="font-size:11px;font-weight:700;background:#fff;padding:2px 6px;border-radius:6px;border:1px solid #fcd34d;white-space:nowrap;">
+              Stock: ${m.stock}
+            </span>
+          </div>
+        `).join('')}
+      </div>`
+    : `<div class="alert alert-ok" style="margin-bottom:12px;">✓ Actively lifting all top core grades!</div>`;
+
+  const recentInvHtml = st.entries.slice(0, 8).map(e => {
+    const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
+    return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
+      <div><b>Inv #${esc(e.invNo || '—')}</b> &bull; <span class="muted-sm">${esc(fmtDateShort(e.date) || 'No date')}</span></div>
+      <div><b>${bags} Bags</b> &bull; <span class="muted-sm">${fmtINR(e.amt)}</span></div>
+    </div>`;
+  }).join('');
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+      <div>
+        <div style="font-size:11px;font-weight:800;color:#059669;text-transform:uppercase;">Party-Wise Lift Statement • FY 26-27</div>
+        <h3 style="margin:2px 0 0;font-size:16px;">${esc(st.dealerName)}</h3>
+        <div class="muted-sm">${esc(state.godown || 'Godown')} &bull; Last Order: <b>${esc(fmtDateShort(st.lastOrderDate) || '—')}</b></div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+      <div class="kpi" style="padding:8px;text-align:center;">
+        <label>Invoices</label>
+        <div class="val" style="font-size:17px;">${st.totalInvs}</div>
+      </div>
+      <div class="kpi" style="padding:8px;text-align:center;">
+        <label>Total Lift</label>
+        <div class="val" style="font-size:17px;">${st.totalBags}</div>
+        <div class="sub">${st.totalMT.toFixed(2)} MT</div>
+      </div>
+      <div class="kpi" style="padding:8px;text-align:center;">
+        <label>Total Value</label>
+        <div class="val" style="font-size:15px;">${fmtINR(st.totalAmt)}</div>
+      </div>
+    </div>
+
+    <div class="rep-actions" style="margin-bottom:10px;">
+      <button class="btn btn-wa btn-sm" onclick="shareDealerStatementWhatsApp()">Share Statement (WA)</button>
+      <button class="btn btn-primary btn-sm" onclick="shareDealerStatementPhoto()">Statement Photo (WA)</button>
+    </div>
+
+    ${missingCoreHtml}
+
+    <div style="font-weight:800;font-size:13px;margin-bottom:6px;">Grade-Wise Lift Breakup (${st.liftedGrades.length} SKUs)</div>
+    <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:12px;">
+      <table class="rep-table">
+        <thead><tr><th>Product / Grade</th><th class="num-r">Bags</th><th class="num-r">MT</th></tr></thead>
+        <tbody>
+          ${gradeRowsHtml}
+          <tr style="background:#ecfdf5;font-weight:800;color:#064e3b;">
+            <td>TOTAL LIFT (FY 26-27)</td>
+            <td class="num-r">${st.totalBags}</td>
+            <td class="num-r">${st.totalMT.toFixed(2)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;">Recent Invoices (${st.entries.length})</div>
+    <div style="margin-bottom:4px;">${recentInvHtml}</div>
+  `);
+}
+
+function shareDealerStatementWhatsApp() {
+  const st = getDealerStatementData(window._curDealerStmtName || '');
+  const lines = [
+    `*FINOZEN NUTRIGATION LLP — PARTY LIFT STATEMENT*`,
+    `Party: *${st.dealerName}*`,
+    `Godown: *${state.godown}* | FY 2026-27`,
+    `Invoices: *${st.totalInvs}* | Total Lift: *${st.totalBags} Bags (${st.totalMT.toFixed(2)} MT)*`,
+    `Total Billing: *${fmtINR(st.totalAmt)}*`,
+    st.lastOrderDate ? `Last Order Date: *${fmtDateShort(st.lastOrderDate)}*` : '',
+    ``,
+    `*Grade-Wise Product Lift:*`
+  ].filter(Boolean);
+
+  st.liftedGrades.forEach((g, i) => {
+    lines.push(`${i + 1}. ${g.name}: *${g.bags} Bags* (${(g.kg / 1000).toFixed(2)} MT)`);
+  });
+
+  if (st.missingCore.length) {
+    lines.push(``);
+    lines.push(`*Core Grades Due / Not Ordered Recently:*`);
+    st.missingCore.slice(0, 6).forEach(m => {
+      lines.push(`• ${m.name} _(${m.status})_`);
+    });
+  }
+
+  const text = lines.join('
+');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+}
+
+function shareDealerStatementPhoto() {
+  const st = getDealerStatementData(window._curDealerStmtName || '');
+  const cols = [
+    { label: '#', w: 42, align: 'center' },
+    { label: 'Product / Grade', w: 360, align: 'left' },
+    { label: 'Inv', w: 58, align: 'center' },
+    { label: 'Last Date', w: 105, align: 'center' },
+    { label: 'Bags', w: 80, align: 'right' },
+    { label: 'MT', w: 80, align: 'right' }
+  ];
+  const rows = st.liftedGrades.map((g, i) => [
+    i + 1,
+    g.name,
+    g.invCount,
+    fmtDateShort(g.lastDate) || '—',
+    g.bags,
+    (g.kg / 1000).toFixed(2)
+  ]);
+  openReportPhotoModal(
+    `PARTY LIFT STATEMENT — ${st.dealerName.toUpperCase()}`,
+    `${state.godown} • FY 2026-27 • ${st.totalInvs} Invoices • ${fmtINR(st.totalAmt)}`,
+    cols,
+    rows,
+    ['', `TOTAL (${st.liftedGrades.length} Grades)`, st.totalInvs, '', st.totalBags, st.totalMT.toFixed(2)],
+    `FinoZen_Party_Statement_${st.dealerName.replace(/[^A-Za-z0-9]+/g, '_')}`
+  );
+}
+
 function renderDealerReport(box) {
   const { list, months } = getDealerData(repMonthFilter);
   const q = (document.getElementById('dealerRepSearch')?.value || '').toLowerCase().trim();
@@ -2504,7 +2760,7 @@ function renderDealerReport(box) {
       <table class="rep-table">
         <thead><tr><th>Dealer</th><th class="num-r">Bags</th><th class="num-r">MT</th><th class="num-r">Value</th></tr></thead>
         <tbody>
-          ${filtered.map(d => `<tr><td><b>${esc(d.name)}</b><div class="muted-sm">${d.invs} inv</div></td><td class="num-r"><b>${d.bags}</b></td><td class="num-r">${(d.kg/1000).toFixed(2)}</td><td class="num-r"><b>${fmtINR(d.amt)}</b></td></tr>`).join('')}
+          ${filtered.map(d => `<tr style="cursor:pointer;" onclick="openDealerStatementModal(decodeURIComponent('${encodeURIComponent(d.name)}'))"><td><b style="color:#065f46;text-decoration:underline dotted;">${esc(d.name)}</b><div class="muted-sm">${d.invs} inv &bull; Tap for lift statement</div></td><td class="num-r"><b>${d.bags}</b></td><td class="num-r">${(d.kg/1000).toFixed(2)}</td><td class="num-r"><b>${fmtINR(d.amt)}</b></td></tr>`).join('')}
           <tr style="background:#ecfdf5;font-weight:800;color:#064e3b;"><td>TOTAL (${filtered.length})</td><td class="num-r">${totBags}</td><td class="num-r">${totMT.toFixed(2)}</td><td class="num-r">${fmtINR(totAmt)}</td></tr>
         </tbody>
       </table>
