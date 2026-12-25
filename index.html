@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#065f46" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>FinoZen Stock Manager v8.8.0</title>
+<title>FinoZen Stock Manager v8.9.0</title>
 <script>
 if (location.protocol.startsWith('http')) {
   const m = document.createElement('link');
@@ -188,6 +188,7 @@ if (location.protocol.startsWith('http')) {
   .type-outward { background: #dbeafe; color: #1e40af; }
   .type-inward { background: #dcfce7; color: #166534; }
   .type-return { background: #fef3c7; color: #92400e; }
+  .type-adjust { background: #ede9fe; color: #5b21b6; }
 
   .bottom-nav {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
@@ -359,7 +360,7 @@ if (location.protocol.startsWith('http')) {
       <img src="data:image/png;base64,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" alt="FinoZen" style="width:100%;height:100%;object-fit:contain;border-radius:8px;display:block;" />
     </div>
     <div>
-      <h1>FinoZen Stock <span style="font-size:10px;background:rgba(255,255,255,0.22);padding:2px 6px;border-radius:6px;vertical-align:middle;">v8.8.0</span></h1>
+      <h1>FinoZen Stock <span style="font-size:10px;background:rgba(255,255,255,0.22);padding:2px 6px;border-radius:6px;vertical-align:middle;">v8.9.0</span></h1>
       <small id="hdrSub">Anantapur Godown • FY 2026-27</small>
     </div>
   </div>
@@ -828,6 +829,7 @@ function computeStats() {
     ...p,
     inward: 0,
     returns: 0,
+    adjust: 0,
     outward: 0,
     stock: Number(p.opening) || 0
   }));
@@ -848,6 +850,9 @@ function computeStats() {
         stats[pid].stock -= qty;
       } else if (e.type === 'return') {
         stats[pid].returns += qty;
+        stats[pid].stock += qty;
+      } else if (e.type === 'adjust') {
+        stats[pid].adjust += qty;
         stats[pid].stock += qty;
       } else {
         stats[pid].inward += qty;
@@ -967,8 +972,8 @@ function openProductModal(pid) {
           <b>${esc(e.party)}</b> <span class="muted-sm">#${esc(e.invNo)}</span>
           <div class="muted-sm">${esc(e.date || 'No date')}</div>
         </div>
-        <div style="font-weight:800;color:${e.type==='outward'?'#dc2626':'#059669'};">
-          ${e.type==='outward'?'-':'+'}${e.items[String(pid)]}
+        <div style="font-weight:800;color:${(e.type==='outward'||(e.type==='adjust'&&Number(e.items[String(pid)])<0))?'#dc2626':'#059669'};">
+          ${e.type==='outward'?'-':(Number(e.items[String(pid)])<0?'':'+')}${e.items[String(pid)]}
         </div>
       </div>`).join('') : '<div class="muted-sm">No movements recorded yet.</div>'}
   `);
@@ -1422,7 +1427,7 @@ function renderPdfQueue() {
         <div class="line-item ${it.pid < 0 ? 'unmapped' : ''}">
           <div class="line-top">
             <span class="code-pill">${esc(it.itemCode || 'NO CODE')}</span>
-            <span style="font-size:11px;font-weight:700;color:${it.pid>=0?'#059669':'#b45309'};">${it.pid>=0 ? '✓ Matched' : '⚠ Map Once'}</span>
+            <span>${pdfBadge(it)} <button class="btn btn-outline btn-sm" style="padding:1px 8px;color:#dc2626;" onclick="pdfDelLine(${idx},${iIdx})">✕</button></span>
           </div>
           <div class="muted-sm" style="margin-bottom:6px;">${esc(it.desc)}</div>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -1430,17 +1435,21 @@ function renderPdfQueue() {
               ${prodOptions.replace(`value="${it.pid}"`, `value="${it.pid}" selected`)}
             </select>
             ${it.pid < 0 ? `<button class="btn btn-outline btn-sm" style="white-space:nowrap;" onclick="addPdfUnmappedAsNewSku(${idx},${iIdx})">+ Add SKU</button>` : ''}
-            <input type="number" value="${it.qty}" style="width:74px;font-weight:700;text-align:center;" onchange="parsedQueue[${idx}].items[${iIdx}].qty=parseFloat(this.value)||0" />
+            <input type="number" value="${it.qty}" style="width:74px;font-weight:700;text-align:center;" onchange="parsedQueue[${idx}].items[${iIdx}].qty=parseFloat(this.value)||0;renderPdfQueue()" />
           </div>
+          ${pdfLineExtra(doc, it, idx, iIdx)}
         </div>
       `).join('') : `<div class="alert alert-warn">No standard line items detected in this PDF.</div>`}
-      <button class="btn btn-primary btn-block" onclick="confirmPdfDoc(${idx})">Confirm &amp; ${doc.type==='outward'?'Deduct':'Add'} Stock</button>
+      <button class="btn btn-outline btn-block" style="margin-top:6px;" onclick="pdfAddLine(${idx})">+ Add line</button>
+      ${pdfWarnStrip(doc)}
+      <button class="btn btn-primary btn-block" style="margin-top:8px;" onclick="previewPdfDoc(${idx})">Preview &amp; ${doc.type==='outward'?'Deduct':'Add'} Stock →</button>
     </div>`;
   }).join('');
 }
 
 function onPdfItemMap(docIdx, itemIdx, val) {
   parsedQueue[docIdx].items[itemIdx].pid = Number(val);
+  parsedQueue[docIdx].items[itemIdx].method = 'manual';
   renderPdfQueue();
 }
 
@@ -2440,7 +2449,7 @@ function getMonthlyRowsData() {
     if (!months[ym]) months[ym] = { ym, outInvs: 0, outBags: 0, outKg: 0, outAmt: 0, inBags: 0 };
     const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
     if (e.type === 'outward') { months[ym].outInvs++; months[ym].outBags += bags; months[ym].outKg += getEntryKg(e); months[ym].outAmt += Number(e.amt) || 0; }
-    else months[ym].inBags += bags;
+    else if (e.type !== 'adjust') months[ym].inBags += bags;
   });
   return Object.values(months).sort((a, b) => b.ym.localeCompare(a.ym));
 }
@@ -2904,7 +2913,7 @@ function renderMonthlyReport(box) {
     if (!months[ym]) months[ym] = { ym, outInvs: 0, outBags: 0, outKg: 0, outAmt: 0, inBags: 0 };
     const bags = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0);
     if (e.type === 'outward') { months[ym].outInvs++; months[ym].outBags += bags; months[ym].outKg += getEntryKg(e); months[ym].outAmt += Number(e.amt) || 0; }
-    else months[ym].inBags += bags;
+    else if (e.type !== 'adjust') months[ym].inBags += bags;
   });
   const rows = Object.values(months).sort((a, b) => b.ym.localeCompare(a.ym));
   const totBags = rows.reduce((a, r) => a + r.outBags, 0);
@@ -2996,7 +3005,7 @@ function sharePuneIndentWhatsApp() {
   window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
 }
 
-/* ==================== ERP RECON (v8.8.0) ==================== */
+/* ==================== ERP RECON (v8.9.0) ==================== */
 window._erp = window._erp || null;
 let erpOnlyDiff = false;
 
@@ -3088,7 +3097,7 @@ function erpAnalyze(items, info) {
       const inRange = e => !e.date || ((!from || e.date >= from) && (!to || e.date <= to));
       const appOut = {}; const appIn = [];
       (state.entries || []).forEach(e => {
-        const q = Number((e.items || {})[pid]) || 0; if (!q || !inRange(e)) return;
+        const q = Number((e.items || {})[pid]) || 0; if (!q || !inRange(e) || e.type === 'adjust') return;
         if (e.type === 'outward') { const k = normalizeInvKey(e.invNo); const a = appOut[k] = appOut[k] || { inv: e.invNo, party: e.party, date: e.date, qty: 0 }; a.qty += q; }
         else appIn.push({ inv: e.invNo, party: e.party, date: e.date, qty: q, type: e.type, used: false });
       });
@@ -3878,7 +3887,7 @@ function gradeStatementPhoto() {
 }
 
 
-/* ==================== BATCH / EXPIRY (v8.8.0) ==================== */
+/* ==================== BATCH / EXPIRY (v8.9.0) ==================== */
 const EXP_WARN = 90, EXP_CRIT = 30;
 let _manualLots = {};
 let _lotEdPid = null, _lotShowSold = false, _lotEd = [];
@@ -3900,6 +3909,7 @@ function lotView(pid, st) {
   const virtQty = Math.max(0, opening - openAssigned);
   if (virtQty > 0) lots.push({ id: '__open__', pid, batch: '', exp: '', qty: virtQty, src: 'opening', virtual: true, label: 'Opening stock (no lot info)', date: '' });
   openStored.forEach(l => lots.push({ id: l.id, pid, batch: l.batch || '', exp: l.exp || '', qty: Number(l.qty) || 0, src: l.src, stored: true, label: 'Opening / manual lot', date: '' }));
+  stored.filter(l => l.src === 'split').forEach(l => lots.push({ id: l.id, pid, batch: l.batch || '', exp: l.exp || '', qty: Number(l.qty) || 0, src: 'split', stored: true, label: 'Split lot', date: '' }));
   (state.entries || []).forEach(e => {
     if (e.type !== 'inward') return;
     const q = Number((e.items || {})[pid]) || 0; if (!q) return;
@@ -3912,7 +3922,7 @@ function lotView(pid, st) {
     return (a.exp || '').localeCompare(b.exp || '') || String(a.date).localeCompare(String(b.date));
   });
   const stat = st || computeStats().stats[pid];
-  let consume = Math.max(0, (stat ? stat.outward - stat.returns : 0));
+  let consume = Math.max(0, (stat ? stat.outward - stat.returns - (stat.adjust || 0) : 0));
   order.forEach(l => { const take = Math.min(l.qty, consume); l.rem = erpR2(l.qty - take); consume -= take; });
   const live = order.filter(l => l.rem > 0.0001);
   const remTotal = erpR2(live.reduce((a, l) => a + l.rem, 0));
@@ -3969,7 +3979,7 @@ function renderLotEditor() {
           <div class="field" style="margin:0;"><label style="font-size:10.5px;">Expiry Date</label><input type="date" value="${l.exp || ''}" onchange="lotSet(${i},'exp',this.value)" ${l.virtual ? 'disabled' : ''} /></div>
           <div class="field" style="margin:0;"><label style="font-size:10.5px;">Qty (left ${l.rem})</label><input type="number" value="${l.qty}" min="0" onchange="lotSet(${i},'qty',this.value)" ${l.virtual ? 'disabled' : ''} /></div>
         </div>
-        ${l.stored && (l.src === 'opening' || l.src === 'manual') ? `<button class="btn btn-outline btn-sm" style="margin-top:6px;color:#dc2626;" onclick="lotDelete(${i})">Delete lot</button>` : ''}
+        ${l.stored && (l.src === 'opening' || l.src === 'manual' || l.src === 'split') ? `<button class="btn btn-outline btn-sm" style="margin-top:6px;color:#dc2626;" onclick="lotDelete(${i})">Delete lot</button>` : ''}
       </div>`; }).join('') || '<div class="muted-sm" style="padding:8px 0;">No lots with stock left.</div>'}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
       <button class="btn btn-primary btn-sm" onclick="lotAdd()">+ Add Lot</button>
@@ -4113,6 +4123,293 @@ renderDashboard = function (box) {
     <div class="kpi" style="padding:8px;"><label>Within ${EXP_WARN} days</label><div class="val" style="font-size:18px;color:#d97706;">${bags(rk)}</div><div class="sub">${mt(rk)} MT</div></div></div></div>`;
   const first = box.querySelector('.card'); if (first) first.insertAdjacentHTML('beforebegin', card); else box.insertAdjacentHTML('beforeend', card);
 };
+
+
+/* ==================== REORDER / INDENT SUGGESTION (v8.9.0) ==================== */
+let reorderOnlyNeeded = true;
+function reorderCfg() { const r = state.reorder || {}; return { win: r.win || 60, lead: r.lead != null ? r.lead : 15, cover: r.cover != null ? r.cover : 30, skip: r.skip != null ? r.skip : 30 }; }
+function setReorderCfg(k, v) { state.reorder = state.reorder || {}; state.reorder[k] = Math.max(0, parseFloat(v) || 0); if (k === 'win' && !state.reorder.win) state.reorder.win = 60; saveState(); renderReports(); }
+function setMinStock(pid, v) { const n = parseFloat(v); if (isFinite(n) && n > 0) state.products[pid].minStock = n; else delete state.products[pid].minStock; saveState(); renderReports(); renderStock(); }
+function getReorderData() {
+  const cfg = reorderCfg(); const { stats } = computeStats();
+  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - cfg.win);
+  const startISO = start.getFullYear() + '-' + String(start.getMonth() + 1).padStart(2, '0') + '-' + String(start.getDate()).padStart(2, '0');
+  const sold = {};
+  (state.entries || []).forEach(e => { if (!isDealerOutward(e) || !e.date || e.date < startISO) return; for (const [k, q] of Object.entries(e.items || {})) sold[k] = (sold[k] || 0) + (Number(q) || 0); });
+  const rows = stats.map(p => {
+    const lv = lotView(p.id, p);
+    const expiring = lv ? erpR2(lv.live.filter(l => l.exp && expDaysLeft(l.exp) <= cfg.skip).reduce((a, l) => a + l.rem, 0)) : 0;
+    const usable = Math.max(0, p.stock - expiring);
+    const avg = (sold[p.id] || 0) / cfg.win;
+    const daysLeft = avg > 0 ? usable / avg : null;
+    const min = Number(p.minStock) || 0;
+    const target = avg * (cfg.lead + cfg.cover);
+    const need = Math.max(target, min) - usable;
+    let status = 'ok';
+    if (avg === 0 && min === 0) status = 'nosale';
+    else if (usable <= 0 || (daysLeft !== null && daysLeft < cfg.lead)) status = 'urgent';
+    else if ((daysLeft !== null && daysLeft < cfg.lead + cfg.cover / 2) || (min > 0 && usable < min)) status = 'reorder';
+    const suggest = (status === 'urgent' || status === 'reorder') && need > 0 ? Math.ceil(need / 5) * 5 : 0;
+    return { id: p.id, name: p.name, pkg: p.pkg, stock: p.stock, expiring, usable, avg, daysLeft, min, suggest, status, sold60: sold[p.id] || 0 };
+  });
+  const rank = { urgent: 0, reorder: 1, ok: 2, nosale: 3 };
+  rows.sort((a, b) => rank[a.status] - rank[b.status] || (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
+  return { cfg, rows };
+}
+function indentAutoFill() { getReorderData().rows.forEach(r => { if (r.suggest > 0) indentCart[r.id] = r.suggest; }); renderReports(); showToast('Suggested quantities added to indent'); }
+function indentClear() { Object.keys(indentCart).forEach(k => delete indentCart[k]); renderReports(); }
+function setReorderView(v) { reorderOnlyNeeded = v; renderReports(); }
+function openIndentReport() { reportView = 'indent'; switchTab('reports'); document.querySelectorAll('#repSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.rv === 'indent')); renderReports(); }
+const REO_ST = { urgent: ['Urgent', '#991b1b', '#fee2e2'], reorder: ['Reorder', '#92400e', '#fef3c7'], ok: ['OK', '#166534', '#dcfce7'], nosale: ['No sales', '#64748b', '#f1f5f9'] };
+
+renderPuneIndent = function (box) {
+  const { cfg, rows } = getReorderData();
+  const need = rows.filter(r => r.status === 'urgent' || r.status === 'reorder');
+  const sugBags = need.reduce((a, r) => a + r.suggest, 0), sugMT = need.reduce((a, r) => a + r.suggest * getUnitKg(r.pkg), 0) / 1000;
+  const selIds = Object.keys(indentCart).filter(k => indentCart[k] > 0);
+  const totBags = selIds.reduce((a, k) => a + indentCart[k], 0);
+  const totMT = selIds.reduce((a, k) => a + indentCart[k] * getUnitKg(state.products[k]?.pkg), 0) / 1000;
+  const shown = reorderOnlyNeeded ? need : rows.filter(r => r.status !== 'nosale' || selIds.includes(String(r.id)));
+  const num = (k, label, v) => `<div class="field" style="margin:0;"><label style="font-size:10.5px;">${label}</label><input type="number" min="0" value="${v}" onchange="setReorderCfg('${k}',this.value)" /></div>`;
+  box.innerHTML = `
+    <div class="card" style="padding:10px 12px;">
+      <div class="card-title"><span>Reorder Settings</span><span class="muted-sm">Pune indent planner</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">${num('win', 'Sales days', cfg.win)}${num('lead', 'Lead days', cfg.lead)}${num('cover', 'Cover days', cfg.cover)}${num('skip', 'Skip expiry ≤d', cfg.skip)}</div>
+      <div class="muted-sm" style="margin-top:6px;">Avg daily sales = last ${cfg.win} days. Suggestion = enough for ${cfg.lead + cfg.cover} days (lead + cover), rounded up to 5 bags. Lots expiring within ${cfg.skip} days are not counted as usable stock.</div>
+    </div>
+    <div class="kpi-grid"><div class="kpi"><label>Grades to reorder</label><div class="val" style="color:${need.length ? '#dc2626' : '#166534'};">${need.length}</div><div class="sub">${rows.filter(r => r.status === 'urgent').length} urgent</div></div>
+      <div class="kpi"><label>Suggested indent</label><div class="val" style="font-size:19px;">${sugBags} bags</div><div class="sub">${sugMT.toFixed(2)} MT</div></div></div>
+    <div class="rep-actions" style="margin-bottom:8px;"><button class="btn btn-primary btn-sm" onclick="indentAutoFill()">Auto-fill suggested</button><button class="btn btn-outline btn-sm" onclick="indentClear()">Clear</button>
+      <button class="btn btn-outline btn-sm" onclick="indentPdf(false)">PDF</button><button class="btn btn-outline btn-sm" onclick="setReorderView(${!reorderOnlyNeeded})">${reorderOnlyNeeded ? 'Show all grades' : 'Show reorder only'}</button></div>
+    <div class="card" style="padding:6px 10px;"><div style="max-height:56vh;overflow-y:auto;">
+      ${shown.map(r => { const s = REO_ST[r.status]; const q = indentCart[r.id] || 0; return `<div style="padding:8px 2px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+          <div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:13px;">${esc(r.name)}</div>
+          <div class="muted-sm">Stock <b>${r.stock}</b>${r.expiring ? ` &bull; <span style="color:#dc2626;">${r.expiring} near-expiry skipped</span>` : ''} &bull; Usable <b>${r.usable}</b></div>
+          <div class="muted-sm">Avg ${r.avg.toFixed(2)}/day &bull; ${r.daysLeft === null ? 'no recent sales' : '<b style="color:' + (r.daysLeft < cfg.lead ? '#dc2626' : '#0f172a') + ';">' + Math.floor(r.daysLeft) + ' days left</b>'}</div></div>
+          <span style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;background:${s[2]};color:${s[1]};white-space:nowrap;">${s[0]}</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">Min <input type="number" min="0" value="${r.min || ''}" placeholder="0" onchange="setMinStock(${r.id},this.value)" style="width:56px;padding:4px;border:1px solid var(--border);border-radius:6px;text-align:center;" />
+            ${r.suggest ? `<button class="btn btn-outline btn-sm" style="padding:3px 8px;" onclick="indentCart[${r.id}]=${r.suggest};renderReports()">Suggest ${r.suggest}</button>` : ''}</div>
+          <div class="qty-ctrl"><button onclick="indentCart[${r.id}]=Math.max(0,(indentCart[${r.id}]||0)-5);renderReports()">−</button>
+            <input type="number" value="${q}" min="0" step="5" onchange="indentCart[${r.id}]=Math.max(0,parseFloat(this.value)||0);renderReports()" />
+            <button onclick="indentCart[${r.id}]=(indentCart[${r.id}]||0)+5;renderReports()">+</button></div>
+        </div></div>`; }).join('') || '<div class="alert alert-ok" style="margin:8px 0;">✓ No grades need reordering right now.</div>'}
+    </div></div>
+    <div class="indent-bar"><div><div style="font-size:11px;opacity:0.85;">INDENT TOTAL</div><div style="font-size:16px;font-weight:800;">${totBags} Bags &bull; ${totMT.toFixed(2)} MT</div></div>
+      <button class="btn btn-wa btn-sm" onclick="sharePuneIndentWhatsApp()">Share Indent</button></div>`;
+};
+function indentPdf() {
+  const { cfg, rows } = getReorderData(); const sel = rows.filter(r => (indentCart[r.id] || 0) > 0);
+  if (!sel.length) return showToast('Add at least 1 product to indent');
+  const tot = sel.reduce((a, r) => a + indentCart[r.id], 0), mt = sel.reduce((a, r) => a + indentCart[r.id] * getUnitKg(r.pkg), 0) / 1000;
+  const o = { title: 'PUNE INDENT REQUEST', subtitle: formatDDMMYYYY(new Date()) + '  |  ' + (state.godown || ''), kpis: [['Grades', sel.length], ['Total Bags', tot], ['Total MT', mt.toFixed(2)]],
+    sections: [{ title: 'Indent Items', cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product', w: 80 }, { label: 'Stock', w: 14, align: 'right' }, { label: 'Avg/Day', w: 16, align: 'right' }, { label: 'Days Left', w: 16, align: 'right' }, { label: 'Indent', w: 16, align: 'right' }],
+      rows: sel.map((r, i) => [i + 1, r.name, r.stock, r.avg.toFixed(2), r.daysLeft === null ? '-' : Math.floor(r.daysLeft), indentCart[r.id]]), footer: ['', 'TOTAL', '', '', '', tot] }] };
+  const doc = buildTablePdf(o); if (!doc) return printFallbackPdf(o); savePdfDoc(doc, 'FinoZen_Indent_' + todayISO() + '.pdf');
+}
+
+/* ---------- Reorder strip on Stock tab ---------- */
+const _renderStock1 = renderStock;
+renderStock = function () {
+  _renderStock1();
+  let el = document.getElementById('reorderAlert');
+  if (!el) { el = document.createElement('div'); el.id = 'reorderAlert'; const ex = document.getElementById('expiryAlert'); if (ex) ex.insertAdjacentElement('afterend', el); else return; }
+  const { rows } = getReorderData(); const urg = rows.filter(r => r.status === 'urgent'), re = rows.filter(r => r.status === 'reorder');
+  el.innerHTML = (urg.length || re.length) ? `<div onclick="openIndentReport()" style="cursor:pointer;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;">
+    <b style="color:#1e40af;">📦 ${urg.length} urgent, ${re.length} to reorder</b> &bull; suggested ${rows.reduce((a, r) => a + r.suggest, 0)} bags <span style="color:#0284c7;font-weight:700;">Plan indent →</span></div>` : '';
+};
+
+/* ==================== INVOICE PREVIEW (v8.9.0) ==================== */
+function pdfBadge(it) {
+  if (it.pid < 0) return '<span style="font-size:11px;font-weight:700;color:#b45309;">⚠ Map Once</span>';
+  if (it.method === 'code') return '<span style="font-size:11px;font-weight:700;color:#059669;">✓ Saved code</span>';
+  if (it.method === 'manual') return '<span style="font-size:11px;font-weight:700;color:#059669;">✓ Mapped by you</span>';
+  return '<span style="font-size:11px;font-weight:700;color:#b45309;">≈ Guessed — verify</span>';
+}
+function pdfPackMismatch(it) {
+  const p = state.products[it.pid]; if (!p) return false;
+  const d5 = /\b5\s*KG\b|5\s*X\s*5|EU05|TE05|\b05\b/i.test((it.itemCode || '') + ' ' + (it.desc || ''));
+  const p5 = /5\s*X\s*5|\b5\s*KG\b/i.test(p.pkg + ' ' + p.name);
+  return d5 !== p5;
+}
+function pdfAnalyze(doc) {
+  const E = [], W = [], I = []; const { stats } = computeStats(); const per = {};
+  doc.items.forEach(it => { if (it.pid >= 0) per[it.pid] = (per[it.pid] || 0) + (Number(it.qty) || 0); });
+  const maxPrev = {};
+  (state.entries || []).forEach(e => { if (e.type !== 'outward') return; for (const [k, q] of Object.entries(e.items || {})) maxPrev[k] = Math.max(maxPrev[k] || 0, Number(q) || 0); });
+  const lines = doc.items.map((it, i) => {
+    const f = []; const qty = Number(it.qty) || 0; const p = stats[it.pid];
+    if (it.pid < 0) { if (doc.type === 'inward') { I.push(`Line ${i + 1}: new SKU will be created for ${it.itemCode || it.desc}`); f.push(['New SKU', 'warn']); } else { E.push(`Line ${i + 1}: map the product first`); f.push(['Unmapped', 'err']); } }
+    if (qty <= 0) { E.push(`Line ${i + 1}: quantity must be above 0`); f.push(['Qty 0', 'err']); }
+    else if (qty % 1 !== 0) { W.push(`Line ${i + 1}: fractional quantity ${qty}`); f.push(['Fraction', 'warn']); }
+    if (it.pid >= 0 && it.method === 'formula') { W.push(`Line ${i + 1}: product was guessed from the description — confirm "${p ? p.name : ''}"`); f.push(['Guessed', 'warn']); }
+    if (it.pid >= 0 && pdfPackMismatch(it)) { W.push(`Line ${i + 1}: pack size looks different (invoice vs ${p ? p.pkg : ''})`); f.push(['Pack?', 'warn']); }
+    let before = p ? p.stock : 0, after = before;
+    if (p) { const t = per[it.pid] || 0; after = doc.type === 'outward' ? before - t : before + t; }
+    if (p && doc.type === 'outward' && after < 0) { W.push(`Line ${i + 1}: stock will go negative (${before} → ${after})`); f.push(['Negative', 'err']); }
+    if (p && doc.type === 'outward' && qty >= 20 && maxPrev[it.pid] && qty > maxPrev[it.pid] * 1.5) { W.push(`Line ${i + 1}: ${qty} bags is larger than any earlier sale of this grade (max ${maxPrev[it.pid]})`); f.push(['Big qty', 'warn']); }
+    return { it, f, before, after, name: p ? p.name : (it.desc || it.itemCode), qty };
+  });
+  Object.entries(per).forEach(([pid, t]) => { if (doc.items.filter(x => x.pid === Number(pid)).length > 1) W.push(`${state.products[pid].name} appears on more than one line (total ${t})`); });
+  if (!doc.items.length) E.push('No line items');
+  if (!doc.date) E.push('Date is missing');
+  else { const d = expDaysLeft(doc.date); if (d > 0) W.push('Date is in the future'); else if (d < -60) W.push(`Date is ${-d} days old`); }
+  if (!String(doc.party || '').trim()) W.push('Party / dealer name is empty'); else if (doc.type === 'outward' && /unknown/i.test(doc.party)) W.push('Dealer name not detected');
+  if (doc.type === 'outward' && !(Number(doc.amt) > 0)) W.push('Invoice value is 0');
+  if (!String(doc.invNo || '').trim()) W.push('Invoice number is empty');
+  if (doc.invNo) { const dup = findDuplicateEntry(doc.invNo, doc.type); if (dup) { (doc.type === 'outward' ? E : W).push(`Invoice #${doc.invNo} already exists (${dup.party || ''})`); } }
+  const g = getGapsBeforeInvoice(doc.invNo, doc.type, doc.party); if (g.length) W.push(formatGapText(g, parseOutwardInvNum(doc.invNo)));
+  return { E, W, I, lines, total: doc.items.reduce((a, x) => a + (Number(x.qty) || 0), 0) };
+}
+function pdfWarnStrip(doc) {
+  const a = pdfAnalyze(doc);
+  if (!a.E.length && !a.W.length) return '<div class="alert alert-ok" style="margin-top:8px;">✓ No problems found — preview before saving.</div>';
+  return `<div style="margin-top:8px;font-size:12px;font-weight:700;color:${a.E.length ? '#991b1b' : '#92400e'};">${a.E.length ? a.E.length + ' error(s)' : ''}${a.E.length && a.W.length ? ', ' : ''}${a.W.length ? a.W.length + ' warning(s)' : ''} to check</div>`;
+}
+function pdfLineExtra(doc, it, idx, iIdx) {
+  if (it.pid < 0) return '';
+  const p = computeStats().stats[it.pid]; if (!p) return '';
+  const tot = doc.items.filter(x => x.pid === it.pid).reduce((a, x) => a + (Number(x.qty) || 0), 0);
+  const after = doc.type === 'outward' ? p.stock - tot : p.stock + tot;
+  const impact = `<div class="muted-sm" style="margin-top:5px;">Stock: ${p.stock} → <b style="color:${after < 0 ? '#dc2626' : '#065f46'};">${after}</b></div>`;
+  const lot = doc.type === 'inward' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;"><input type="text" placeholder="Batch no (optional)" value="${esc(it.batch || '')}" onchange="parsedQueue[${idx}].items[${iIdx}].batch=this.value" style="padding:6px;border:1px solid var(--border);border-radius:8px;" />
+    <input type="date" value="${it.exp || ''}" title="Expiry date" onchange="parsedQueue[${idx}].items[${iIdx}].exp=this.value" style="padding:6px;border:1px solid var(--border);border-radius:8px;" /></div>` : '';
+  return impact + lot;
+}
+function pdfDelLine(idx, i) { parsedQueue[idx].items.splice(i, 1); renderPdfQueue(); }
+function pdfAddLine(idx) { parsedQueue[idx].items.push({ itemCode: '', desc: 'Added manually', qty: 1, uom: 'BAG', pid: -1, method: 'manual' }); renderPdfQueue(); }
+function previewPdfDoc(idx) {
+  const doc = parsedQueue[idx]; if (!doc) return; const a = pdfAnalyze(doc);
+  const tl = { outward: 'OUTWARD SALE', inward: 'INWARD', return: 'SALES RETURN' }[doc.type] || doc.type;
+  const fc = { err: ['#991b1b', '#fee2e2'], warn: ['#92400e', '#fef3c7'] };
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;"><div><div style="font-size:11px;font-weight:800;color:#059669;">PREVIEW BEFORE SAVING • ${tl}</div><h3 style="margin:2px 0 0;font-size:15.5px;">${esc(doc.party || '—')}</h3>
+      <div class="muted-sm">Inv #${esc(doc.invNo || '—')} &bull; ${doc.date ? isoToDMY(doc.date) : 'No date'} &bull; ${fmtINR(doc.amt)}</div></div><button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button></div>
+    ${a.E.length ? `<div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;color:#991b1b;"><b>Fix these first:</b><br>${a.E.map(esc).join('<br>')}</div>` : ''}
+    ${a.W.length ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:12px;color:#92400e;"><b>Please check:</b><br>${a.W.map(esc).join('<br>')}</div>` : ''}
+    ${a.I.length ? `<div class="muted-sm" style="margin-bottom:8px;">ℹ ${a.I.map(esc).join('<br>ℹ ')}</div>` : ''}
+    <div style="border:1px solid var(--border);border-radius:10px;overflow-x:auto;margin-bottom:10px;"><table class="rep-table"><thead><tr><th>Grade</th><th class="num-r">Qty</th><th class="num-r">Stock after</th></tr></thead><tbody>
+    ${a.lines.map(l => `<tr><td><b>${esc(l.name)}</b><div class="muted-sm">${esc(l.it.itemCode || '')}</div>${l.f.map(x => `<span style="font-size:10px;font-weight:800;padding:1px 5px;border-radius:5px;margin-right:3px;background:${fc[x[1]][1]};color:${fc[x[1]][0]};">${x[0]}</span>`).join('')}</td>
+      <td class="num-r"><b>${l.qty}</b></td><td class="num-r">${l.it.pid >= 0 ? l.before + ' → <b style="color:' + (l.after < 0 ? '#dc2626' : '#065f46') + ';">' + l.after + '</b>' : '—'}</td></tr>`).join('')}
+    <tr style="background:#ecfdf5;font-weight:800;"><td>TOTAL (${a.lines.length} lines)</td><td class="num-r">${a.total}</td><td></td></tr></tbody></table></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button class="btn btn-outline btn-sm" onclick="closeModal()">← Back to edit</button>
+    <button class="btn btn-primary btn-sm" ${a.E.length ? 'disabled style="opacity:.5;"' : ''} onclick="closeModal();confirmPdfDoc(${idx})">Confirm &amp; Save</button></div>`);
+}
+const _confirmPdfDoc0 = confirmPdfDoc;
+confirmPdfDoc = function (idx) {
+  const doc = parsedQueue[idx]; const before = state.entries.length; const type = doc && doc.type;
+  _confirmPdfDoc0(idx);
+  if (doc && state.entries.length > before && type === 'inward') {
+    const e = state.entries[state.entries.length - 1]; state.lots = state.lots || []; const groups = {};
+    doc.items.forEach(it => { if (it.pid < 0 || !(it.batch || it.exp)) return; const k = it.pid; (groups[k] = groups[k] || []).push({ batch: it.batch || '', exp: it.exp || '', qty: Number(it.qty) || 0 }); });
+    Object.entries(groups).forEach(([pid, gs]) => { gs.forEach((g, i) => { state.lots.push(i === 0 ? { id: lotEntryId(e, pid), pid: Number(pid), src: 'inward', batch: g.batch, exp: g.exp, qty: g.qty } : { id: 'S' + Date.now() + '_' + pid + '_' + i, pid: Number(pid), src: 'split', batch: g.batch, exp: g.exp, qty: g.qty }); }); });
+    if (Object.keys(groups).length) { saveState(); renderStock(); }
+  }
+};
+
+/* ==================== PHYSICAL STOCK COUNT (v8.9.0) ==================== */
+const CNT_KEY = 'finozen_count_draft_v1';
+const CNT_REASONS = ['Damage', 'Shortage / Missing', 'Excess / Found', 'Count correction', 'Expired write-off', 'Other'];
+let cntDraft = (() => { try { return JSON.parse(localStorage.getItem(CNT_KEY) || 'null') || { date: '', by: '', rows: {} }; } catch (e) { return { date: '', by: '', rows: {} }; } })();
+let cntOnlyDiff = false;
+function cntSave() { localStorage.setItem(CNT_KEY, JSON.stringify(cntDraft)); }
+function cntDiff(pid, book) { const r = cntDraft.rows[pid]; if (!r || r.c === null || r.c === undefined || r.c === '') return null; return erpR2(Number(r.c) - book); }
+function cntDefaultReason(d) { return d < 0 ? 'Shortage / Missing' : 'Excess / Found'; }
+function cntRowHtml(p) {
+  const d = cntDiff(p.id, p.stock), r = cntDraft.rows[p.id] || {};
+  const reason = r.r || (d ? cntDefaultReason(d) : '');
+  return `<div class="audit-card" id="cnt_row_${p.id}"><div class="audit-top"><b style="flex:1;min-width:0;">${esc(p.name)}</b><span>Book: <b>${p.stock}</b></span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:6px;"><input type="number" inputmode="decimal" placeholder="Counted" value="${r.c ?? ''}" onchange="cntSet(${p.id},this.value)" style="width:90px;padding:7px;border:1.5px solid var(--border);border-radius:8px;font-weight:700;text-align:center;" />
+      <span id="cnt_diff_${p.id}">${cntDiffHtml(d)}</span>
+      <select id="cnt_reason_${p.id}" onchange="cntReason(${p.id},this.value)" style="flex:1;padding:7px;border:1px solid var(--border);border-radius:8px;font-size:12px;${d ? '' : 'display:none;'}">${CNT_REASONS.map(x => `<option ${x === reason ? 'selected' : ''}>${x}</option>`).join('')}</select></div></div>`;
+}
+function cntDiffHtml(d) { if (d === null) return '<span class="muted-sm">—</span>'; if (d === 0) return '<b style="color:#166534;">✓ OK</b>'; return `<b style="color:${d < 0 ? '#dc2626' : '#0284c7'};">${d > 0 ? '+' : ''}${d}</b>`; }
+function cntSet(pid, v) {
+  cntDraft.rows[pid] = cntDraft.rows[pid] || {};
+  if (v === '' || v === null) { delete cntDraft.rows[pid]; } else cntDraft.rows[pid].c = Math.max(0, parseFloat(v) || 0);
+  cntSave(); const p = computeStats().stats[pid]; const d = cntDiff(pid, p.stock);
+  const dEl = document.getElementById('cnt_diff_' + pid); if (dEl) dEl.innerHTML = cntDiffHtml(d);
+  const sel = document.getElementById('cnt_reason_' + pid); if (sel) { sel.style.display = d ? '' : 'none'; const r = cntDraft.rows[pid]; if (d && r && !r.r) sel.value = cntDefaultReason(d); if (r && r.r && d) sel.value = r.r; }
+  cntSummary();
+}
+function cntReason(pid, v) { cntDraft.rows[pid] = cntDraft.rows[pid] || {}; cntDraft.rows[pid].r = v; cntSave(); }
+function cntCalc() {
+  const { stats } = computeStats(); let counted = 0, ok = 0, short = 0, excess = 0; const diffs = [];
+  stats.forEach(p => { const d = cntDiff(p.id, p.stock); if (d === null) return; counted++; if (d === 0) ok++; else { if (d < 0) short += -d; else excess += d; const r = cntDraft.rows[p.id] || {}; diffs.push({ pid: p.id, name: p.name, pkg: p.pkg, book: p.stock, counted: Number(r.c), diff: d, reason: r.r || cntDefaultReason(d) }); } });
+  return { counted, ok, short, excess, diffs, total: stats.filter(p => p.stock > 0).length };
+}
+function cntSummary() {
+  const s = cntCalc(), el = document.getElementById('cntSummary'); if (!el) return;
+  el.innerHTML = `<div class="kpi" style="padding:8px;text-align:center;"><label>Counted</label><div class="val" style="font-size:17px;">${s.counted}/${s.total}</div></div>
+    <div class="kpi" style="padding:8px;text-align:center;"><label>Matched</label><div class="val" style="font-size:17px;color:#166534;">${s.ok}</div></div>
+    <div class="kpi" style="padding:8px;text-align:center;"><label>Short</label><div class="val" style="font-size:17px;color:#dc2626;">-${erpR2(s.short)}</div></div>
+    <div class="kpi" style="padding:8px;text-align:center;"><label>Excess</label><div class="val" style="font-size:17px;color:#0284c7;">+${erpR2(s.excess)}</div></div>`;
+}
+function cntFillBook() { if (!confirm('Fill counted = book stock for all grades not yet counted?')) return; computeStats().stats.forEach(p => { if (p.stock > 0 && !cntDraft.rows[p.id]) cntDraft.rows[p.id] = { c: p.stock }; }); cntSave(); renderReports(); }
+function cntClear() { if (!confirm('Clear all counted values?')) return; cntDraft.rows = {}; cntSave(); renderReports(); }
+function cntToggleDiff() { cntOnlyDiff = !cntOnlyDiff; renderReports(); }
+function cntList() {
+  const { stats } = computeStats(); const q = (document.getElementById('cntSearch')?.value || '').toLowerCase().trim();
+  return stats.filter(p => (p.stock > 0 || cntDraft.rows[p.id] || (q && p.name.toLowerCase().includes(q))) && (!q || p.name.toLowerCase().includes(q)) && (!cntOnlyDiff || (cntDiff(p.id, p.stock) || 0) !== 0));
+}
+function cntFilterList() { const el = document.getElementById('cntRows'); if (el) el.innerHTML = cntList().map(cntRowHtml).join('') || '<div class="muted-sm" style="padding:8px;">No grades match.</div>'; }
+function cntDate(v) { cntDraft.date = v; cntSave(); }
+function cntBy(v) { cntDraft.by = v; cntSave(); }
+
+renderStockAudit = function (box) {
+  if (!cntDraft.date) cntDraft.date = todayISO();
+  const hist = (state.entries || []).filter(e => e.type === 'adjust').slice().reverse().slice(0, 6);
+  box.innerHTML = `
+    <div class="card" style="padding:10px 12px;"><div class="card-title"><span>Physical Stock Count</span><span class="muted-sm">${esc(state.godown)}</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><div class="field" style="margin:0;"><label>Count date</label><input type="date" value="${cntDraft.date}" onchange="cntDate(this.value)" /></div>
+        <div class="field" style="margin:0;"><label>Counted by</label><input type="text" value="${esc(cntDraft.by || '')}" placeholder="Name" onchange="cntBy(this.value)" /></div></div>
+      <div class="kpi-grid" id="cntSummary" style="grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px;"></div>
+      <div class="rep-actions" style="margin-bottom:8px;"><button class="btn btn-primary btn-sm" onclick="cntPostModal()">Post Differences</button><button class="btn btn-outline btn-sm" onclick="cntSheetPdf(true)">Print Count Sheet</button>
+        <button class="btn btn-outline btn-sm" onclick="cntSheetPdf(false)">Result PDF</button><button class="btn btn-outline btn-sm" onclick="cntExcel()">Excel</button><button class="btn btn-wa btn-sm" onclick="cntShareText()">Share (WA)</button></div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;"><input type="text" id="cntSearch" placeholder="Search grade…" oninput="cntFilterList()" style="flex:1;padding:8px;border:1px solid var(--border);border-radius:8px;" />
+        <button class="chip ${cntOnlyDiff ? 'active' : ''}" onclick="cntToggleDiff()">Differences only</button></div>
+      <div class="muted-sm" style="margin-bottom:6px;">Enter the physically counted bags. Leave blank to skip a grade. <a href="#" onclick="cntFillBook();return false;" style="color:#0284c7;font-weight:700;">Fill rest = book</a> &bull; <a href="#" onclick="cntClear();return false;" style="color:#dc2626;font-weight:700;">Clear</a></div>
+      <div id="cntRows"></div></div>
+    <div class="card" style="padding:10px 12px;"><div class="card-title"><span>Previous Adjustments</span></div>
+      ${hist.map(e => { const net = Object.values(e.items || {}).reduce((a, b) => a + Number(b || 0), 0); return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px;"><div><b>${isoToDMY(e.date)}</b> <span class="muted-sm">${esc(e.invNo)} • ${Object.keys(e.items || {}).length} grades${e.countedBy ? ' • ' + esc(e.countedBy) : ''}</span></div><b style="color:${net < 0 ? '#dc2626' : '#0284c7'};">${net > 0 ? '+' : ''}${net}</b></div>`; }).join('') || '<div class="muted-sm">No physical count posted yet.</div>'}</div>`;
+  cntFilterList(); cntSummary();
+};
+function cntPostModal() {
+  const s = cntCalc(); if (!s.diffs.length) return showToast(s.counted ? 'No differences to post — stock matches ✓' : 'Enter counted quantities first');
+  openModal(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;font-size:16px;">Post Stock Adjustments</h3><button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button></div>
+    <div class="muted-sm" style="margin-bottom:8px;">Book stock will be changed to the counted quantity for ${s.diffs.length} grade(s) on ${isoToDMY(cntDraft.date)}. This creates one ADJUST entry in the ledger.</div>
+    <div style="border:1px solid var(--border);border-radius:10px;overflow-x:auto;margin-bottom:10px;"><table class="rep-table"><thead><tr><th>Grade</th><th class="num-r">Book</th><th class="num-r">Count</th><th class="num-r">Diff</th></tr></thead><tbody>
+    ${s.diffs.map(d => `<tr><td><b>${esc(d.name)}</b><div class="muted-sm">${esc(d.reason)}</div></td><td class="num-r">${d.book}</td><td class="num-r">${d.counted}</td><td class="num-r"><b style="color:${d.diff < 0 ? '#dc2626' : '#0284c7'};">${d.diff > 0 ? '+' : ''}${d.diff}</b></td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-primary btn-block" onclick="cntPost()">Confirm &amp; Post ${s.diffs.length} Adjustment(s)</button>`);
+}
+function cntPost() {
+  const s = cntCalc(); if (!s.diffs.length) return closeModal();
+  const date = cntDraft.date || todayISO(); const same = state.entries.filter(e => e.type === 'adjust' && e.date === date).length;
+  const items = {}, reasons = {}; s.diffs.forEach(d => { items[String(d.pid)] = d.diff; reasons[String(d.pid)] = d.reason; });
+  state.entries.push({ id: 'adj_' + Date.now(), type: 'adjust', date, party: 'Physical Stock Count', invNo: 'ADJ-' + date.replace(/-/g, '') + (same ? '-' + (same + 1) : ''), amt: 0, eway: '', transporter: '', countedBy: cntDraft.by || '', items, reasons });
+  cntDraft.rows = {}; cntSave(); saveState(); closeModal(); renderReports(); showToast('Stock adjusted for ' + s.diffs.length + ' grade(s)');
+}
+function cntRowsForExport() { const { stats } = computeStats(); return stats.filter(p => p.stock > 0 || cntDraft.rows[p.id]).map(p => { const d = cntDiff(p.id, p.stock), r = cntDraft.rows[p.id] || {}; return { p, d, c: r.c, reason: d ? (r.r || cntDefaultReason(d)) : '' }; }); }
+function cntSheetPdf(blank) {
+  const rows = cntRowsForExport(); const s = cntCalc();
+  const o = { title: blank ? 'PHYSICAL STOCK COUNT SHEET' : 'PHYSICAL STOCK COUNT RESULT', subtitle: 'Date: ' + isoToDMY(cntDraft.date || todayISO()) + (cntDraft.by ? '  |  Counted by: ' + cntDraft.by : ''),
+    kpis: blank ? [['Grades', rows.length]] : [['Counted', s.counted + '/' + s.total], ['Matched', s.ok], ['Short', '-' + erpR2(s.short)], ['Excess', '+' + erpR2(s.excess)]],
+    sections: [{ title: blank ? 'Write counted bags in the last column' : 'Count vs Book', cols: [{ label: '#', w: 8, align: 'center' }, { label: 'Product', w: 78 }, { label: 'Pack', w: 20 }, { label: 'Book', w: 14, align: 'right' }, { label: blank ? 'Counted' : 'Counted', w: 18, align: 'right' }].concat(blank ? [{ label: 'Remark', w: 36 }] : [{ label: 'Diff', w: 14, align: 'right' }, { label: 'Reason', w: 34 }]),
+      rows: rows.map((r, i) => blank ? [i + 1, r.p.name, r.p.pkg, r.p.stock, '', ''] : [i + 1, r.p.name, r.p.pkg, r.p.stock, r.c ?? '', r.d === null ? '' : (r.d > 0 ? '+' + r.d : r.d), r.reason]) }] };
+  const doc = buildTablePdf(o); if (!doc) return printFallbackPdf(o); savePdfDoc(doc, (blank ? 'FinoZen_Count_Sheet_' : 'FinoZen_Count_Result_') + todayISO() + '.pdf');
+}
+function cntExcel() {
+  if (!window.XLSX) return showToast('Excel engine not loaded'); const rows = cntRowsForExport();
+  const ws = XLSX.utils.aoa_to_sheet([['#', 'Product', 'Pack', 'Book Stock', 'Counted', 'Difference', 'Reason']].concat(rows.map((r, i) => [i + 1, r.p.name, r.p.pkg, r.p.stock, r.c ?? '', r.d ?? '', r.reason])));
+  ws['!cols'] = [{ wch: 5 }, { wch: 52 }, { wch: 12 }, { wch: 11 }, { wch: 10 }, { wch: 11 }, { wch: 22 }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Stock Count'); XLSX.writeFile(wb, 'FinoZen_Stock_Count_' + todayISO() + '.xlsx'); showToast('Count Excel downloaded!');
+}
+function cntShareText() {
+  const s = cntCalc(); const L = ['*FINOZEN NUTRIGATION LLP — PHYSICAL STOCK COUNT*', `${state.godown} | ${isoToDMY(cntDraft.date || todayISO())}${cntDraft.by ? ' | By: ' + cntDraft.by : ''}`, '', `Counted: *${s.counted}/${s.total}* | Matched: *${s.ok}* | Short: *-${erpR2(s.short)}* | Excess: *+${erpR2(s.excess)}*`, ''];
+  if (s.diffs.length) { L.push('*Differences:*'); s.diffs.forEach((d, i) => L.push(`${i + 1}. ${d.name}: Book ${d.book} → Count ${d.counted} (*${d.diff > 0 ? '+' : ''}${d.diff}*) _${d.reason}_`)); } else L.push('All counted grades match book stock ✓');
+  openWaText(L);
+}
 
 // Init: render immediately and auto-pull latest cloud data if online
 renderStock();

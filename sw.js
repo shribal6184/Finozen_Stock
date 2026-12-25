@@ -1,4 +1,4 @@
-const CACHE = 'finozen-stock-v8-8-0';
+const CACHE = 'finozen-stock-v8-9-0';
 const ASSETS = [
   './',
   './index.html',
